@@ -2574,6 +2574,15 @@
         return out;
       }
 
+      function normalizeSeats(raw) {
+        const arr = [null, null, null, null];
+        if (!raw) return arr;
+        for (let i = 0; i < 4; i++) {
+          if (raw[i] && raw[i].name) arr[i] = raw[i];
+        }
+        return arr;
+      }
+
       function renderOnlineSeats() {
         const list = document.getElementById('onlineSeatList');
         list.innerHTML = '';
@@ -2623,7 +2632,7 @@
             deck: game.deck,
             discard: game.discard,
             hands: game.hands,
-            passSelections: game.passSelections,
+            passSelections: game.passSelections.map(v => v === null ? -1 : v),
             marbles: game.marbles,
           },
         };
@@ -2635,7 +2644,7 @@
       function applyOnlineRoomData(data) {
         if (!data) return;
         if (data.seats) {
-          online.seats = data.seats;
+          online.seats = normalizeSeats(data.seats);
           for (let i = 0; i < 4; i++) {
             PLAYERS[i].name = (online.seats[i] && online.seats[i].name) ? online.seats[i].name : `Bot ${i + 1}`;
           }
@@ -2654,8 +2663,10 @@
           game.phase = st.phase;
           game.deck = st.deck || [];
           game.discard = st.discard || [];
-          game.hands = st.hands || [[], [], [], []];
-          game.passSelections = st.passSelections || [null, null, null, null];
+          const rawHands = st.hands || {};
+          game.hands = [0, 1, 2, 3].map(i => Array.isArray(rawHands[i]) ? rawHands[i] : []);
+          const rawPass = st.passSelections || {};
+          game.passSelections = [0, 1, 2, 3].map(i => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
           game.marbles = st.marbles || [];
 
           document.getElementById('onlineModal').classList.add('hidden');
@@ -2768,14 +2779,15 @@
         try {
           const data = await fbRequest('GET', `/rooms/${code}`);
           if (!data || !data.seats) { showOnlineError(`Room "${code}" was not found.`); return; }
-          let seatIdx = data.seats.findIndex(s => !s);
+          const seats = normalizeSeats(data.seats);
+          let seatIdx = seats.findIndex(s => !s);
           if (seatIdx === -1) { showOnlineError('This room already has 4 players.'); return; }
-          data.seats[seatIdx] = { name, isAi: false };
-          await fbRequest('PATCH', `/rooms/${code}`, { seats: data.seats });
+          seats[seatIdx] = { name, isAi: false };
+          await fbRequest('PATCH', `/rooms/${code}/seats`, { [seatIdx]: seats[seatIdx] });
           online.active = true;
           online.mySeat = seatIdx;
           online.isHost = false;
-          online.seats = data.seats;
+          online.seats = seats;
           document.getElementById('displayRoomCode').textContent = code;
           document.getElementById('btnStartOnlineGame').classList.add('hidden');
           document.getElementById('onlineStepLobby').classList.add('hidden');
