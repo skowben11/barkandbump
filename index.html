@@ -30,16 +30,28 @@
       overflow: hidden;
     }
     .felt-crimson {
-      background: radial-gradient(circle at 50% 45%, #8b2323 0%, #681717 65%, #460d0d 100%);
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255,244,214,0.10) 0%, rgba(0,0,0,0) 56%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 4px),
+        radial-gradient(circle at 50% 45%, #8b2323 0%, #681717 65%, #460d0d 100%);
     }
     .felt-forest {
-      background: radial-gradient(circle at 50% 45%, #1e5631 0%, #143d22 65%, #0a2413 100%);
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255,244,214,0.10) 0%, rgba(0,0,0,0) 56%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 4px),
+        radial-gradient(circle at 50% 45%, #1e5631 0%, #143d22 65%, #0a2413 100%);
     }
     .felt-navy {
-      background: radial-gradient(circle at 50% 45%, #1e3a5f 0%, #142742 65%, #0b1626 100%);
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255,244,214,0.10) 0%, rgba(0,0,0,0) 56%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 4px),
+        radial-gradient(circle at 50% 45%, #1e3a5f 0%, #142742 65%, #0b1626 100%);
     }
     .felt-slate {
-      background: radial-gradient(circle at 50% 45%, #334155 0%, #1e293b 65%, #0f172a 100%);
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255,244,214,0.10) 0%, rgba(0,0,0,0) 56%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 4px),
+        radial-gradient(circle at 50% 45%, #334155 0%, #1e293b 65%, #0f172a 100%);
     }
     .cartoon-panel {
       background: #2b1d14;
@@ -78,6 +90,16 @@
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -12px;
+      border-radius: 3px;
+      animation: confettiFall var(--dur, 2.4s) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
     }
     @keyframes popIn {
       0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
@@ -173,6 +195,7 @@
 
   <!-- 3D Cartoon Board Stage -->
   <main id="boardWrapper" class="relative flex-1 min-h-0 flex items-center justify-center p-2 overflow-hidden">
+    <div id="moveTicker" class="hidden pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 z-10 max-w-[55%] truncate px-2.5 py-0.5 rounded-full bg-[#1e130d]/85 border border-amber-400/30 text-[10px] font-bold text-amber-100/85 shadow"></div>
     <!-- Always-Visible Player Name & Avatar Badges -->
     <div id="playerBadge1" class="pointer-events-none absolute top-1.5 left-2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all">
       <span id="pAvatar1" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] border border-stone-950 shrink-0">🐶</span>
@@ -223,8 +246,14 @@
   <!-- Player Hand Tray -->
   <footer id="handTray" class="bg-[#23160f]/95 border-t-[3px] border-[#130b07] px-2.5 pt-2 pb-3 shrink-0 z-20">
     <div class="max-w-xl mx-auto">
-      <div class="flex items-center justify-between mb-1.5 px-1">
+      <div class="flex items-center justify-between mb-1 px-1">
         <span id="handLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200/75">Your Hand</span>
+        <div id="reactionBar" class="flex items-center gap-1">
+          <button data-emote="🐶 Woof!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">🐶</button>
+          <button data-emote="💥 Bumped!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">💥</button>
+          <button data-emote="👏 Nice!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">👏</button>
+          <button data-emote="😅 Sorry!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">😅</button>
+        </div>
         <span id="handHint" class="text-[11px] text-amber-400 font-bold">Tap a card</span>
       </div>
       <div id="cardsContainer" class="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[74px] overflow-x-auto no-scrollbar py-1 px-1"></div>
@@ -312,6 +341,20 @@
           </div>
           <input id="chkQuickStart" type="checkbox" class="w-4 h-4 accent-amber-400" />
         </label>
+        <div class="px-3 py-2 rounded-2xl bg-[#1e130d] border-2 border-[#170e09]">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-bold text-amber-100">Your Avatar</span>
+            <span class="text-[10px] text-amber-200/60">Shown at table</span>
+          </div>
+          <div id="avatarPicker" class="flex items-center justify-between gap-1"></div>
+        </div>
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#1e130d] border-2 border-[#170e09]">
+          <span class="text-xs font-bold text-amber-100">AI Difficulty</span>
+          <div class="flex gap-1">
+            <button data-ai="casual" class="ai-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100">Casual</button>
+            <button data-ai="smart" class="ai-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950">Smart</button>
+          </div>
+        </div>
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#1e130d] border-2 border-[#170e09]">
           <span class="text-xs font-bold text-amber-100">Animation Speed</span>
           <div class="flex gap-1">
@@ -373,6 +416,14 @@
         <div>
           <label class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-200/70 mb-2">Tabletop Felt</label>
           <div id="feltColorPicker" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-200/70 mb-2">Marble Finish</label>
+          <div id="marbleStylePicker" class="grid grid-cols-3 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-200/70 mb-2">Card Back Style</label>
+          <div id="cardBackPicker" class="grid grid-cols-3 gap-2"></div>
         </div>
         <button id="btnDoneCustomize" class="cartoon-btn w-full py-2.5 rounded-2xl font-extrabold text-sm bg-amber-400 hover:bg-amber-300 text-stone-950">
           Done
@@ -460,12 +511,16 @@
     </div>
   </div>
 
+  <!-- Confetti Layer -->
+  <div id="confettiLayer" class="pointer-events-none fixed inset-0 z-[60] overflow-hidden"></div>
+
   <!-- Winner Modal -->
   <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
     <div class="cartoon-panel rounded-3xl p-6 max-w-sm w-full text-center">
       <div class="text-4xl mb-2">🏆</div>
       <h2 id="winTitle" class="text-xl font-black text-amber-400 mb-1">You Win!</h2>
-      <p id="winSub" class="text-xs text-amber-100/80 mb-5">All marbles are safely Home.</p>
+      <p id="winSub" class="text-xs text-amber-100/80 mb-4">All marbles are safely Home.</p>
+      <div id="winAwards" class="grid grid-cols-2 gap-2 mb-4 text-left"></div>
       <div class="space-y-2">
         <button id="btnPlayAgain" class="cartoon-btn w-full py-3 rounded-2xl font-extrabold text-sm bg-amber-400 hover:bg-amber-300 text-stone-950">
           Play Again
@@ -493,6 +548,12 @@
         pink:   { label: 'Pink',   color: '#db2777', light: '#fbcfe8', dark: '#831843', bar: '#db2777' },
       };
 
+      const CARD_BACKS = {
+        blue:    { label: 'Classic Blue', fill: '#2c4494', border: '#e0e7ff', tw: 'bg-blue-700', txt: 'text-amber-200', icon: 'B&B' },
+        crimson: { label: 'Crimson',      fill: '#991b1b', border: '#fecaca', tw: 'bg-red-800',  txt: 'text-amber-200', icon: 'B&B' },
+        gold:    { label: 'Gold Paw',     fill: '#b45309', border: '#fef08a', tw: 'bg-amber-700', txt: 'text-amber-100', icon: '🐾' },
+      };
+
       const FELT_THEMES = {
         crimson: { label: 'Crimson Felt', cls: 'felt-crimson', swatch: '#7f1d1d' },
         forest:  { label: 'Forest Felt',  cls: 'felt-forest',  swatch: '#14532d' },
@@ -510,6 +571,10 @@
         mode: 'teams_ai',
         quickStart: false,
         playerName: '',
+        myAvatar: '🐶',
+        aiDifficulty: 'smart',
+        cardBack: 'blue',
+        marbleStyle: 'glossy',
         firebaseDbUrl: '',
       };
 
@@ -593,7 +658,8 @@
         const modeText = prefs.mode === 'teams_ai' ? '2v2 Teams' : prefs.mode === 'ffa_ai' ? 'Free-For-All' : 'Pass & Play';
         const startText = prefs.quickStart ? 'Quick Start' : 'Standard Start';
         const spdText = prefs.animSpeed === 'slow' ? 'Slow Speed' : prefs.animSpeed === 'fast' ? 'Fast Animations' : 'Normal Speed';
-        document.getElementById('menuSummary').textContent = `${modeText} • ${startText} • ${spdText}`;
+        const aiText = (prefs.aiDifficulty || 'smart') === 'smart' ? 'Smart AI' : 'Casual AI';
+        document.getElementById('menuSummary').textContent = `${modeText} • ${aiText} • ${spdText}`;
       }
 
       // ==========================================
@@ -648,10 +714,26 @@
             osc.start(now);
             osc.stop(now + 0.1);
           } else if (type === 'bump') {
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(220, now);
-            osc.frequency.exponentialRampToValueAtTime(85, now + 0.22);
-            gain.gain.setValueAtTime(0.15, now);
+            // Playful two-chirp cartoon bark ("arf-arf!")
+            [0, 0.11].forEach((offset, idx) => {
+              const o = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              o.type = 'sawtooth';
+              const f0 = idx === 0 ? 340 : 390;
+              o.frequency.setValueAtTime(f0, now + offset);
+              o.frequency.exponentialRampToValueAtTime(160, now + offset + 0.08);
+              g.gain.setValueAtTime(0.13, now + offset);
+              g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+              o.connect(g);
+              g.connect(audioCtx.destination);
+              o.start(now + offset);
+              o.stop(now + offset + 0.09);
+            });
+          } else if (type === 'nudge') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.setValueAtTime(880, now + 0.09);
+            gain.gain.setValueAtTime(0.12, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
             osc.start(now);
             osc.stop(now + 0.22);
@@ -704,7 +786,17 @@
         isAnimating: false,
         activeAnims: [], // { marbleId, fromPt, toPt, t, dur, arcHeight, scaleBoost, onDone }
         shockwaves: [],  // { pt, color, t, dur }
+        lastMovedMarbleId: null,
+        lastMovedUntil: 0,
+        matchStats: { bumps: [0, 0, 0, 0], homes: [0, 0, 0, 0] },
+        ticker: [],
       };
+
+      function buzz(pattern) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(pattern);
+        } catch (e) {}
+      }
 
       function animDur(baseMs) {
         if (prefs.animSpeed === 'slow') return Math.round(baseMs * 1.75);
@@ -732,12 +824,13 @@
 
         const cards = routes.map(r => {
           const el = document.createElement('div');
-          el.className = 'absolute w-10 h-14 rounded-lg bg-blue-700 border-2 border-amber-50 shadow-xl flex items-center justify-center';
+          const cb = CARD_BACKS[prefs.cardBack] || CARD_BACKS.blue;
+          el.className = `absolute w-10 h-14 rounded-lg ${cb.tw} border-2 border-amber-50 shadow-xl flex items-center justify-center`;
           el.style.left = r.from[0] + '%';
           el.style.top = r.from[1] + '%';
           el.style.transform = 'translate(-50%, -50%) scale(0.9)';
           el.style.transition = `left ${dur}ms cubic-bezier(0.22, 1, 0.36, 1), top ${dur}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${dur}ms ease`;
-          el.innerHTML = '<span class="text-[9px] font-black text-amber-200">B&amp;B</span>';
+          el.innerHTML = `<span class="text-[9px] font-black ${cb.txt}">${cb.icon}</span>`;
           layer.appendChild(el);
           return { el, to: r.to };
         });
@@ -1123,6 +1216,11 @@
         if (game.aiTimer) clearTimeout(game.aiTimer);
         game.activeAnims = [];
         game.shockwaves = [];
+        game.lastMovedMarbleId = null;
+        game.lastMovedUntil = 0;
+        game.matchStats = { bumps: [0, 0, 0, 0], homes: [0, 0, 0, 0] };
+        game.ticker = [];
+        renderTicker();
         game.isAnimating = false;
         game.mode = mode;
         game.quickStart = quickStart;
@@ -1332,6 +1430,7 @@
         game.validTargets = [];
 
         if (isHuman(p)) {
+          if (game.mode !== 'pass_play') buzz(25);
           game.phase = 'play';
           if (game.mode === 'pass_play') {
             showPrivacyCurtain(p, `Pass Phone to ${PLAYERS[p].name}`, () => {
@@ -1399,6 +1498,18 @@
             document.getElementById('winSub').textContent = team0Win
               ? 'All 8 team marbles made it safely Home!'
               : 'Opponents got all 8 marbles Home first.';
+            populateWinAwards();
+            launchConfetti();
+            const againBtn = document.getElementById('btnPlayAgain');
+            if (game.mode === 'online' && !online.isHost) {
+              againBtn.textContent = 'Waiting for Host Rematch...';
+              againBtn.disabled = true;
+              againBtn.classList.add('opacity-60');
+            } else {
+              againBtn.textContent = game.mode === 'online' ? 'Rematch with Family' : 'Play Again';
+              againBtn.disabled = false;
+              againBtn.classList.remove('opacity-60');
+            }
             document.getElementById('winModal').classList.remove('hidden');
             renderAll();
             return true;
@@ -1415,7 +1526,19 @@
               }
               document.getElementById('winTitle').textContent = p === 0 ? 'You Win!' : `${PLAYERS[p].name} Wins!`;
               document.getElementById('winSub').textContent = 'All 4 marbles made it safely Home!';
-              document.getElementById('winModal').classList.remove('hidden');
+              populateWinAwards();
+              launchConfetti();
+              const againBtn = document.getElementById('btnPlayAgain');
+            if (game.mode === 'online' && !online.isHost) {
+              againBtn.textContent = 'Waiting for Host Rematch...';
+              againBtn.disabled = true;
+              againBtn.classList.add('opacity-60');
+            } else {
+              againBtn.textContent = game.mode === 'online' ? 'Rematch with Family' : 'Play Again';
+              againBtn.disabled = false;
+              againBtn.classList.remove('opacity-60');
+            }
+            document.getElementById('winModal').classList.remove('hidden');
               renderAll();
               return true;
             }
@@ -1424,13 +1547,79 @@
         return false;
       }
 
+      function markLastMoved(marbleId) {
+        game.lastMovedMarbleId = marbleId;
+        game.lastMovedUntil = Date.now() + 2600;
+        setTimeout(() => drawBoard(), 2650);
+      }
+
+      function launchConfetti() {
+        const layer = document.getElementById('confettiLayer');
+        if (!layer) return;
+        layer.innerHTML = '';
+        const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fb923c'];
+        for (let i = 0; i < 42; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = `${Math.random() * 100}%`;
+          piece.style.width = `${6 + Math.random() * 6}px`;
+          piece.style.height = `${8 + Math.random() * 8}px`;
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.setProperty('--dur', `${1.9 + Math.random() * 1.4}s`);
+          piece.style.animationDelay = `${Math.random() * 0.45}s`;
+          layer.appendChild(piece);
+        }
+        setTimeout(() => { layer.innerHTML = ''; }, 3800);
+      }
+
+      function populateWinAwards() {
+        const box = document.getElementById('winAwards');
+        if (!box) return;
+        const bumps = game.matchStats?.bumps || [0, 0, 0, 0];
+        const homes = game.matchStats?.homes || [0, 0, 0, 0];
+        let topBumpP = 0, topHomeP = 0;
+        for (let i = 1; i < 4; i++) {
+          if (bumps[i] > bumps[topBumpP]) topBumpP = i;
+          if (homes[i] > homes[topHomeP]) topHomeP = i;
+        }
+        box.innerHTML = `
+          <div class="bg-[#1e130d] border border-[#130b07] rounded-xl p-2.5">
+            <div class="text-[10px] font-extrabold uppercase text-rose-400">💥 Top Bumper</div>
+            <div class="text-xs font-black text-amber-50 truncate mt-0.5">${PLAYERS[topBumpP].name}</div>
+            <div class="text-[10px] text-amber-200/70">${bumps[topBumpP]} bump${bumps[topBumpP] === 1 ? '' : 's'}</div>
+          </div>
+          <div class="bg-[#1e130d] border border-[#130b07] rounded-xl p-2.5">
+            <div class="text-[10px] font-extrabold uppercase text-emerald-400">🏠 Home MVP</div>
+            <div class="text-xs font-black text-amber-50 truncate mt-0.5">${PLAYERS[topHomeP].name}</div>
+            <div class="text-[10px] text-amber-200/70">${homes[topHomeP]} in Home</div>
+          </div>
+        `;
+      }
+
+      function triggerEmote(seat, emoteText) {
+        const badge = document.getElementById(`playerBadge${seat}`);
+        if (!badge) return;
+        const old = badge.querySelector('.emote-bubble');
+        if (old) old.remove();
+        const bubble = document.createElement('div');
+        bubble.className = 'emote-bubble absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-300 text-stone-950 font-black text-[10px] whitespace-nowrap border-2 border-stone-950 shadow-lg z-30';
+        bubble.textContent = emoteText;
+        badge.appendChild(bubble);
+        setTimeout(() => bubble.remove(), 2300);
+      }
+
       function sendToKennelAnimated(marble, fromPt, playerId) {
+        if (game.matchStats && game.matchStats.bumps[playerId] !== undefined) {
+          game.matchStats.bumps[playerId]++;
+        }
         if (playerId === 0) {
           stats.bumps++;
           saveStats();
         }
         addShockwave(fromPt, PLAYERS[marble.owner].color);
         playSound('bump');
+        buzz([35, 30, 55]);
+        pushTicker(`${PLAYERS[playerId].name} bumped ${PLAYERS[marble.owner].name}!`);
         marble.state = 'kennel';
         marble.pos = marble.kennelSlot;
         marble.stepsMoved = 0;
@@ -1451,6 +1640,7 @@
         marble.state = 'track';
         marble.pos = startIdx;
         marble.stepsMoved = 0;
+        markLastMoved(marble.id);
         const toPt = getMarbleXY(marble);
 
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
@@ -1497,6 +1687,7 @@
         renderHand();
 
         const wasHome = marble.state === 'home';
+        pushTicker(`${PLAYERS[playerId].name} ${steps > 0 ? '+' + steps : steps}`);
         const isSweep7 = forceSweep7 || (card && (card.rank === '7' || (card.rank === 'JOKER' && steps === 7)));
         const sweepOccupants = {};
         if (isSweep7 && steps > 0) {
@@ -1519,9 +1710,10 @@
         marble.pos = dest.pos;
         marble.stepsMoved = dest.stepsMoved;
 
-        if (!wasHome && dest.state === 'home' && marble.owner === 0) {
-          stats.marblesHome++;
-          saveStats();
+        markLastMoved(marble.id);
+        if (!wasHome && dest.state === 'home') {
+          if (game.matchStats) game.matchStats.homes[marble.owner]++;
+          if (marble.owner === 0) { stats.marblesHome++; saveStats(); }
         }
 
         let stepIdx = 0;
@@ -1566,6 +1758,8 @@
         m2.pos = tmpPos;
         m1.stepsMoved = (m1.pos - PLAYERS[m1.owner].startIdx + TRACK_LEN) % TRACK_LEN;
         m2.stepsMoved = (m2.pos - PLAYERS[m2.owner].startIdx + TRACK_LEN) % TRACK_LEN;
+        markLastMoved(m1.id);
+        pushTicker(`${PLAYERS[playerId].name} swapped!`);
 
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
@@ -1922,6 +2116,37 @@
         const oppApproachingStart = game.marbles.some(m =>
           isOpponent(m.owner) && m.state === 'track' && distBehind(m.pos, startIdx) > 0 && distBehind(m.pos, startIdx) <= 13
         );
+        const oppNearingWin = [0, 1, 2, 3].some(p =>
+          isOpponent(p) && game.marbles.filter(m => m.owner === p && m.state === 'home').length >= 3
+        );
+        const myTeamHome = game.marbles.filter(m =>
+          (m.owner === owner || isPartner(m.owner)) && m.state === 'home'
+        ).length;
+        const bumpBonus = oppNearingWin ? 135 : 95;
+
+        function isPosInDanger(pos) {
+          return game.marbles.some(opp =>
+            isOpponent(opp.owner) && opp.state === 'track' &&
+            distBehind(opp.pos, pos) > 0 && distBehind(opp.pos, pos) <= 13
+          );
+        }
+
+        function dangerEscapeBonus(m, dest) {
+          if (m.state !== 'track' || isProtectedStart(m)) return 0;
+          const inDangerNow = isPosInDanger(m.pos);
+          if (inDangerNow) {
+            if (dest.state === 'home') return 35;
+            if (dest.state === 'track' && !isPosInDanger(dest.pos)) {
+              return 35 + Math.round(m.stepsMoved * 0.35);
+            }
+            return 0;
+          }
+          // Softly prefer safe squares over stepping into danger with a progressed marble
+          if (dest.state === 'track' && isPosInDanger(dest.pos) && dest.stepsMoved > 15) {
+            return -18;
+          }
+          return 0;
+        }
 
         function startExitBonus(m, otherStarters) {
           if (!isProtectedStart(m)) return 0;
@@ -1945,6 +2170,7 @@
 
         let bestAction = null;
         let bestScore = -9999;
+        const scoredActions = [];
 
         hand.forEach((card, cardIdx) => {
           const isCardStarter = card.rank === 'A' || card.rank === 'K' || card.rank === 'JOKER';
@@ -1953,15 +2179,36 @@
 
           opts.forEach(opt => {
             if (opt.type === 'out') {
-              const score = 125;
+              let score = 125;
+              const startOcc = marbleAtTrack(startIdx);
+              if (startOcc && isOpponent(startOcc.owner)) score += bumpBonus;
+              if (oppApproachingStart) score += 40; // Bring out to block approaching opponent
+              if (myTrack.length === 0) {
+                score += 25; // Need a marble on the track
+              } else if (starterCount === 1 && hand.length >= 2 && !oppApproachingStart && !(startOcc && isOpponent(startOcc.owner))) {
+                const anyInDanger = myTrack.some(m => !isProtectedStart(m) && isPosInDanger(m.pos));
+                score -= (anyInDanger ? 25 : 12); // Save backup starter if we'd rather rescue first
+              }
+              scoredActions.push({ score, action: { cardIdx, opt, card } });
               if (score > bestScore) { bestScore = score; bestAction = { cardIdx, opt, card }; }
             } else if (opt.type === 'move') {
               myMarbles.forEach(m => {
                 const dest = computeMoveWithHomeAdjust(m, opt.steps);
                 if (!dest) return;
                 let score = opt.steps;
-                if (m.state === 'track' && dest.state === 'home') score += 165;
-                else if (m.state === 'home' && dest.state === 'home') score += 25;
+                if (m.state === 'track' && dest.state === 'home') score += 185;
+                else if (m.state === 'home' && dest.state === 'home') {
+                  score += (m.pos === 0 ? 55 : 35) - Math.abs(opt.steps) * 0.5; // Clear entrance, prefer small cards
+                } else if (m.state === 'track' && dest.state === 'track' && opt.steps > 0 && (m.stepsMoved + opt.steps > TRACK_LEN)) {
+                  score -= 180; // Only overshoot Home if absolutely forced
+                }
+                if (myTeamHome >= 6 && m.state === 'track' && dest.state === 'track' && opt.steps > 0) {
+                  score += Math.round(m.stepsMoved * 0.3); // Push lead marble to finish
+                }
+                score += dangerEscapeBonus(m, dest);
+                if (isCardStarter && myTrack.length >= 1 && starterCount === 1 && hand.length >= 2 && dest.state !== 'home') {
+                  score -= 18; // Prefer saving last starter card in case bumped
+                }
 
                 // -4 Shortcut logic
                 if (opt.steps === -4 && m.state === 'track') {
@@ -1988,9 +2235,10 @@
                   if (occ && occ.id !== m.id) {
                     if (occ.owner === owner) score -= 300;
                     else if (isPartner(occ.owner)) score -= 320;
-                    else score += 95;
+                    else score += bumpBonus;
                   }
                 }
+                scoredActions.push({ score, action: { cardIdx, opt, marbleId: m.id, card } });
                 if (score > bestScore) { bestScore = score; bestAction = { cardIdx, opt, marbleId: m.id, card }; }
               });
             } else if (opt.type === 'split7') {
@@ -1999,8 +2247,13 @@
                 const dest = computeMoveWithHomeAdjust(m, 7);
                 if (!dest) return;
                 let score = 20;
-                if (m.state === 'track' && dest.state === 'home') score += 165;
-                else if (m.state === 'home' && dest.state === 'home') score += 25;
+                let enteredHome = false;
+                let bumpedOpp = false;
+                if (m.state === 'track' && dest.state === 'home') { score += 185; enteredHome = true; }
+                else if (m.state === 'home' && dest.state === 'home') { score += (m.pos === 0 ? 65 : 45); }
+                else if (m.state === 'track' && dest.state === 'track' && (m.stepsMoved + 7 > TRACK_LEN)) { score -= 180; }
+                const dangerDelta = dangerEscapeBonus(m, dest);
+                score += dangerDelta;
                 score += startExitBonus(m, otherStarters);
 
                 const sim = { ...m };
@@ -2012,10 +2265,14 @@
                     if (occ && occ.id !== m.id) {
                       if (occ.owner === owner) score -= 300;
                       else if (isPartner(occ.owner)) score -= 350;
-                      else score += 95;
+                      else { score += bumpBonus; bumpedOpp = true; }
                     }
                   }
                   sim.state = nxt.state; sim.pos = nxt.pos; sim.stepsMoved = nxt.stepsMoved;
+                }
+                const setsUpHome = dest.state === 'track' && dest.stepsMoved >= 56;
+                if (hand.length >= 2 && !enteredHome && !bumpedOpp && dangerDelta <= 0 && !setsUpHome) {
+                  score -= 12; // Softly prefer saving 7 for finishing or bumping
                 }
                 if (score > bestScore) { bestScore = score; bestAction = { cardIdx, opt: { type: 'move', steps: 7 }, marbleId: m.id, card }; }
               });
@@ -2033,8 +2290,9 @@
                       // Temporarily apply m1 move to check m2
                       const orig1 = { state: m1.state, pos: m1.pos, stepsMoved: m1.stepsMoved };
                       let score = 15;
-                      if (m1.state === 'track' && d1.state === 'home') score += 165;
-                      else if (m1.state === 'home' && d1.state === 'home') score += 25;
+                      if (m1.state === 'track' && d1.state === 'home') score += 185;
+                      else if (m1.state === 'home' && d1.state === 'home') score += (m1.pos === 0 ? 65 : 45);
+                      else if (m1.state === 'track' && d1.state === 'track' && (m1.stepsMoved + k > TRACK_LEN)) score -= 180;
                       score += startExitBonus(m1, otherStarters);
 
                       const sim1 = { ...m1 };
@@ -2047,7 +2305,7 @@
                           if (occ && occ.id !== m1.id) {
                             if (occ.owner === owner) score -= 300;
                             else if (isPartner(occ.owner)) score -= 350;
-                            else score += 95;
+                            else score += bumpBonus;
                           }
                         }
                         sim1.state = nxt.state; sim1.pos = nxt.pos; sim1.stepsMoved = nxt.stepsMoved;
@@ -2057,8 +2315,9 @@
                       m1.state = d1.state; m1.pos = d1.pos; m1.stepsMoved = d1.stepsMoved;
                       const d2 = computeMoveWithHomeAdjust(m2, 7 - k);
                       if (d2) {
-                        if (m2.state === 'track' && d2.state === 'home') score += 165;
-                        else if (m2.state === 'home' && d2.state === 'home') score += 25;
+                        if (m2.state === 'track' && d2.state === 'home') score += 185;
+                        else if (m2.state === 'home' && d2.state === 'home') score += (m2.pos === 0 ? 65 : 45);
+                        else if (m2.state === 'track' && d2.state === 'track' && (m2.stepsMoved + (7 - k) > TRACK_LEN)) score -= 180;
                         score += startExitBonus(m2, otherStarters);
 
                         const sim2 = { ...m2 };
@@ -2070,7 +2329,7 @@
                             if (occ && occ.id !== m2.id) {
                               if (occ.owner === owner) score -= 300;
                               else if (isPartner(occ.owner)) score -= 350;
-                              else score += 95;
+                              else score += bumpBonus;
                             }
                           }
                           sim2.state = nxt.state; sim2.pos = nxt.pos; sim2.stepsMoved = nxt.stepsMoved;
@@ -2093,9 +2352,7 @@
               const others = game.marbles.filter(m =>
                 m.state === 'track' && m.owner !== owner && !isProtectedStart(m)
               );
-              const oppNearingWin = [0, 1, 2, 3].some(p =>
-                isOpponent(p) && game.marbles.filter(m => m.owner === p && m.state === 'home').length >= 3
-              );
+
               myTrack.forEach(myM => {
                 others.forEach(other => {
                   let score = -9999;
@@ -2123,6 +2380,14 @@
             }
           });
         });
+
+        if (prefs.aiDifficulty === 'casual' && scoredActions.length > 1) {
+          scoredActions.sort((a, b) => b.score - a.score);
+          const pool = scoredActions.slice(0, Math.min(3, scoredActions.length));
+          if (Math.random() < 0.4) {
+            bestAction = pool[Math.floor(Math.random() * pool.length)].action;
+          }
+        }
 
         if (!bestAction) {
           const dumped = game.hands[aiId].splice(0);
@@ -2203,9 +2468,12 @@
         homeCoords = [[], [], [], []];
         kennelCoords = [[], [], [], []];
 
+        const viewRot = (game.mode === 'online' && online.mySeat > 0) ? online.mySeat : 0;
+
         for (let p = 0; p < 4; p++) {
+          const visualSlot = (p - viewRot + 4) % 4;
           cleanQuad.forEach(([lx, ly]) => {
-            trackCoords.push(rotCW(lx, ly, p));
+            trackCoords.push(rotCW(lx, ly, visualSlot));
           });
 
           const hPts = [
@@ -2215,11 +2483,11 @@
             [-0.25 * d, 4.70 * d],
           ];
           hPts.forEach(([hx, hy]) => {
-            homeCoords[p].push(rotCW(hx, hy, p));
+            homeCoords[p].push(rotCW(hx, hy, visualSlot));
           });
 
           [-1.5, -0.5, 0.5, 1.5].forEach(k => {
-            kennelCoords[p].push(rotCW(k * 1.12 * d, 10.7 * d, p));
+            kennelCoords[p].push(rotCW(k * 1.12 * d, 10.7 * d, visualSlot));
           });
         }
       }
@@ -2298,6 +2566,26 @@
         woodGrad.addColorStop(1, '#c69a5b');
         ctx.fillStyle = woodGrad;
         ctx.fill('evenodd');
+
+        // Subtle curved maple wood grain clipped to the board ring
+        ctx.save();
+        ctx.clip('evenodd');
+        ctx.strokeStyle = 'rgba(130, 72, 24, 0.08)';
+        ctx.lineWidth = 1.4;
+        for (let g = -12; g <= 12; g++) {
+          const gy = cy + g * (s * 0.038);
+          ctx.beginPath();
+          ctx.moveTo(0, gy - s * 0.04);
+          ctx.bezierCurveTo(s * 0.33, gy + s * 0.03, s * 0.66, gy - s * 0.03, s, gy + s * 0.02);
+          ctx.stroke();
+        }
+        // Soft top-left specular bevel sheen
+        ctx.strokeStyle = 'rgba(255, 248, 225, 0.32)';
+        ctx.lineWidth = 3;
+        drawBoardRingPath(cx, cy + 1.5, rOuter - 2, rInner + 2);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#2b1608';
         ctx.stroke();
@@ -2345,12 +2633,13 @@
         roundRect(ctx, dkX + 2, dkY + 3, dkW, dkH, 5);
         ctx.fill();
         ctx.stroke();
+        const cbStyle = CARD_BACKS[prefs.cardBack] || CARD_BACKS.blue;
         roundRect(ctx, dkX, dkY, dkW, dkH, 5);
-        ctx.fillStyle = '#3b4f9c';
+        ctx.fillStyle = cbStyle.fill;
         ctx.fill();
         ctx.stroke();
         roundRect(ctx, dkX + 4, dkY + 4, dkW - 8, dkH - 8, 3);
-        ctx.strokeStyle = '#e0e7ff';
+        ctx.strokeStyle = cbStyle.border;
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.restore();
@@ -2438,10 +2727,16 @@
           }
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, holeR, 0, Math.PI * 2);
-          ctx.fillStyle = '#3b200d';
+          ctx.fillStyle = '#351c0b';
           ctx.fill();
+          ctx.beginPath();
+          ctx.arc(pt.x + 0.7, pt.y + 0.9, holeR * 0.72, 0, Math.PI * 2);
+          ctx.fillStyle = '#221005';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, holeR, 0, Math.PI * 2);
           ctx.lineWidth = 1.2;
-          ctx.strokeStyle = 'rgba(255,235,200,0.35)';
+          ctx.strokeStyle = 'rgba(255,235,200,0.38)';
           ctx.stroke();
         });
 
@@ -2449,13 +2744,21 @@
           homeCoords[p].forEach(pt => {
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, holeR, 0, Math.PI * 2);
-            ctx.fillStyle = '#3b200d';
+            ctx.fillStyle = '#351c0b';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(pt.x + 0.6, pt.y + 0.8, holeR * 0.7, 0, Math.PI * 2);
+            ctx.fillStyle = '#221005';
             ctx.fill();
           });
           kennelCoords[p].forEach(pt => {
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, holeR, 0, Math.PI * 2);
-            ctx.fillStyle = '#3b200d';
+            ctx.fillStyle = '#351c0b';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(pt.x + 0.6, pt.y + 0.8, holeR * 0.7, 0, Math.PI * 2);
+            ctx.fillStyle = '#221005';
             ctx.fill();
           });
         }
@@ -2506,6 +2809,12 @@
             ctx.lineWidth = 2.6;
             ctx.strokeStyle = '#fbbf24';
             ctx.stroke();
+          } else if (m.id === game.lastMovedMarbleId && Date.now() < game.lastMovedUntil) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, drawR * 1.45, 0, Math.PI * 2);
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.stroke();
           }
 
           ctx.beginPath();
@@ -2514,19 +2823,63 @@
           ctx.fill();
 
           const py = pt.y + yLift;
-          const mGrad = ctx.createRadialGradient(
-            pt.x - drawR * 0.35, py - drawR * 0.35, drawR * 0.1,
-            pt.x, py, drawR
-          );
-          mGrad.addColorStop(0, '#ffffff');
-          mGrad.addColorStop(0.25, pInfo.light);
-          mGrad.addColorStop(0.7, pInfo.color);
-          mGrad.addColorStop(1, pInfo.dark);
+
+          const mStyle = prefs.marbleStyle || 'glossy';
+          if (mStyle === 'cateye') {
+            const gGrad = ctx.createRadialGradient(pt.x - drawR * 0.3, py - drawR * 0.3, drawR * 0.1, pt.x, py, drawR);
+            gGrad.addColorStop(0, '#ffffff');
+            gGrad.addColorStop(0.55, 'rgba(226, 232, 240, 0.85)');
+            gGrad.addColorStop(1, pInfo.dark);
+            ctx.beginPath();
+            ctx.arc(pt.x, py, drawR, 0, Math.PI * 2);
+            ctx.fillStyle = gGrad;
+            ctx.fill();
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pt.x, py, drawR * 0.92, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.translate(pt.x, py);
+            ctx.rotate(-0.55);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, drawR * 0.95, drawR * 0.36, 0, 0, Math.PI * 2);
+            ctx.fillStyle = pInfo.color;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, drawR * 0.75, drawR * 0.16, 0, 0, Math.PI * 2);
+            ctx.fillStyle = pInfo.light;
+            ctx.fill();
+            ctx.restore();
+          } else {
+            const mGrad = ctx.createRadialGradient(
+              pt.x - drawR * 0.35, py - drawR * 0.35, drawR * 0.1,
+              pt.x, py, drawR
+            );
+            mGrad.addColorStop(0, '#ffffff');
+            mGrad.addColorStop(0.25, pInfo.light);
+            mGrad.addColorStop(0.7, pInfo.color);
+            mGrad.addColorStop(1, pInfo.dark);
+            ctx.beginPath();
+            ctx.arc(pt.x, py, drawR, 0, Math.PI * 2);
+            ctx.fillStyle = mGrad;
+            ctx.fill();
+
+            if (mStyle === 'swirl') {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(pt.x, py, drawR * 0.92, 0, Math.PI * 2);
+              ctx.clip();
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+              ctx.lineWidth = drawR * 0.28;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(pt.x + drawR * 0.25, py + drawR * 0.1, drawR * 0.65, 2.2, 4.4);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
 
           ctx.beginPath();
           ctx.arc(pt.x, py, drawR, 0, Math.PI * 2);
-          ctx.fillStyle = mGrad;
-          ctx.fill();
           ctx.lineWidth = 1.8;
           ctx.strokeStyle = '#1b0f07';
           ctx.stroke();
@@ -2606,17 +2959,29 @@
           const playable = game.phase === 'pass_card' || (isMyTurn && getCardOptions(viewPlayer, card).length > 0);
           const isSelected = (game.phase === 'pass_card' && game.passSelections[viewPlayer] === idx) || (game.selectedCardIdx === idx && isMyTurn);
 
-          btn.className = `card-tile relative flex flex-col items-center justify-between w-12 sm:w-13 h-[66px] sm:h-[72px] rounded-xl bg-amber-50 px-1 py-1.5 shrink-0 ${
+          const mid = (hand.length - 1) / 2;
+          const fanAngle = (idx - mid) * 2.2;
+          const fanLift = Math.abs(idx - mid) * 1.4;
+          btn.style.transform = isSelected ? 'translateY(-10px) scale(1.06)' : `rotate(${fanAngle}deg) translateY(${fanLift}px)`;
+
+          btn.className = `card-tile relative flex flex-col items-center justify-between w-12 sm:w-13 h-[68px] sm:h-[74px] rounded-xl bg-gradient-to-b from-amber-50 to-amber-100/90 px-1 py-1 shrink-0 ${
             isSelected ? 'selected' : ''
           } ${playable ? 'playable' : 'unplayable'}`;
 
           const textColor = card.rank === 'JOKER' ? 'text-amber-600' : (card.isRed ? 'text-rose-600' : 'text-stone-900');
           const badge = getCardBadge(card.rank);
+          const pipTxt = card.rank === 'JOKER' ? '★' : card.rank;
 
           btn.innerHTML = `
-            <span class="text-xs sm:text-sm font-black leading-none ${textColor}">${card.rank === 'JOKER' ? '★' : card.rank}</span>
-            <span class="text-base leading-none ${textColor}">${card.suit}</span>
-            <span class="text-[8.5px] font-extrabold uppercase tracking-tight text-stone-500 leading-none">${badge}</span>
+            <div class="w-full flex items-start justify-between px-0.5 leading-none">
+              <span class="text-[11px] font-black ${textColor}">${pipTxt}</span>
+              <span class="text-[10px] ${textColor}">${card.suit}</span>
+            </div>
+            <span class="text-lg leading-none ${textColor}">${card.suit}</span>
+            <div class="w-full flex items-end justify-between px-0.5 leading-none">
+              <span class="text-[8px] font-extrabold uppercase tracking-tight text-stone-500">${badge}</span>
+              <span class="text-[10px] font-black rotate-180 ${textColor}">${pipTxt}</span>
+            </div>
           `;
 
           btn.addEventListener('click', () => onCardTap(idx));
@@ -2635,9 +3000,28 @@
         return `+${rank}`;
       }
 
-      const PLAYER_AVATARS = ['😎', '🐶', '🦊', '🐻'];
+      const AVATAR_CHOICES = ['🐶', '🦊', '🐻', '🐼', '🦁', '🐸', '😎', '🐾'];
+      const PLAYER_AVATARS = ['🐶', '🦊', '🐻', '🐼'];
+
+      function pushTicker(msg) {
+        if (!msg) return;
+        game.ticker = [msg, ...(game.ticker || [])].slice(0, 2);
+        renderTicker();
+      }
+
+      function renderTicker() {
+        const el = document.getElementById('moveTicker');
+        if (!el) return;
+        if (!game.ticker || game.ticker.length === 0 || game.phase === 'menu') {
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = game.ticker.join(' • ');
+        el.classList.remove('hidden');
+      }
 
       function renderPlayerBadges() {
+        const viewRot = (game.mode === 'online' && online.mySeat > 0) ? online.mySeat : 0;
         for (let i = 0; i < 4; i++) {
           const badge = document.getElementById(`playerBadge${i}`);
           const av = document.getElementById(`pAvatar${i}`);
@@ -2646,17 +3030,23 @@
           if (!badge || !av || !nm || !cd) continue;
 
           const p = PLAYERS[i];
+          const visualSlot = (i - viewRot + 4) % 4;
           const active = game.phase !== 'menu' && game.phase !== 'game_over' && game.currentPlayer === i;
           av.style.backgroundColor = p.color;
-          av.textContent = PLAYER_AVATARS[i];
+          const seatAv = (game.mode === 'online' && online.seats[i] && online.seats[i].avatar)
+            ? online.seats[i].avatar
+            : (i === 0 ? (prefs.myAvatar || '🐶') : PLAYER_AVATARS[i]);
+          av.textContent = seatAv;
           nm.textContent = p.name;
           cd.textContent = `${(game.hands[i] || []).length}🃏`;
 
+          const canNudge = game.mode === 'online' && active && !isOnlineAi(i) && i !== online.mySeat;
+          const ptrCls = canNudge ? 'pointer-events-auto cursor-pointer hover:scale-105' : 'pointer-events-none';
+          const posCls = visualSlot === 1 ? 'top-1.5 left-2' : visualSlot === 2 ? 'top-1.5 right-2' : visualSlot === 0 ? 'bottom-1.5 left-2' : 'bottom-1.5 right-2';
+          badge.title = canNudge ? 'Tap to gently nudge player' : '';
           badge.className = active
-            ? 'pointer-events-none absolute z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2c1c12]/95 border-2 border-amber-400 ring-2 ring-amber-400/50 shadow-lg transition-all ' +
-              (i === 1 ? 'top-1.5 left-2' : i === 2 ? 'top-1.5 right-2' : i === 0 ? 'bottom-1.5 left-2' : 'bottom-1.5 right-2')
-            : 'pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all ' +
-              (i === 1 ? 'top-1.5 left-2' : i === 2 ? 'top-1.5 right-2' : i === 0 ? 'bottom-1.5 left-2' : 'bottom-1.5 right-2');
+            ? `${ptrCls} absolute z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2c1c12]/95 border-2 border-amber-400 ring-2 ring-amber-400/50 shadow-lg transition-all ` + posCls
+            : `pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all ` + posCls;
         }
       }
 
@@ -2744,7 +3134,35 @@
         });
       }
 
+      function renderAvatarPicker() {
+        const box = document.getElementById('avatarPicker');
+        if (!box) return;
+        box.innerHTML = '';
+        AVATAR_CHOICES.forEach(av => {
+          const btn = document.createElement('button');
+          const active = (prefs.myAvatar || '🐶') === av;
+          btn.className = `w-8 h-8 rounded-xl text-base flex items-center justify-center border-2 transition-all ${
+            active ? 'bg-amber-400/25 border-amber-400 scale-105' : 'bg-stone-800 border-stone-700 opacity-75 hover:opacity-100'
+          }`;
+          btn.textContent = av;
+          btn.addEventListener('click', () => {
+            prefs.myAvatar = av;
+            savePrefs();
+            renderAvatarPicker();
+            renderPlayerBadges();
+          });
+          box.appendChild(btn);
+        });
+      }
+
       function syncSetupModalUI() {
+        renderAvatarPicker();
+        document.querySelectorAll('.ai-opt').forEach(b => {
+          const active = b.dataset.ai === (prefs.aiDifficulty || 'smart');
+          b.className = active
+            ? 'ai-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950'
+            : 'ai-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100';
+        });
         game.selectedModeInModal = prefs.mode;
         document.getElementById('chkQuickStart').checked = prefs.quickStart;
         document.querySelectorAll('.mode-opt').forEach(b => {
@@ -2770,8 +3188,57 @@
         syncSetupModalUI();
         document.getElementById('newGameModal').classList.remove('hidden');
       });
+      function renderMarbleStylePicker() {
+        const box = document.getElementById('marbleStylePicker');
+        if (!box) return;
+        box.innerHTML = '';
+        const styles = [
+          { key: 'glossy', label: 'Glossy' },
+          { key: 'cateye', label: 'Cat-Eye' },
+          { key: 'swirl',  label: 'Swirl' },
+        ];
+        styles.forEach(st => {
+          const btn = document.createElement('button');
+          const active = (prefs.marbleStyle || 'glossy') === st.key;
+          btn.className = `px-2 py-2 rounded-xl border-2 text-center transition-all ${
+            active ? 'border-amber-400 bg-amber-400/15' : 'border-[#170e09] bg-[#1e130d]'
+          }`;
+          btn.innerHTML = `<div class="text-xs font-bold text-amber-100">${st.label}</div>`;
+          btn.addEventListener('click', () => {
+            prefs.marbleStyle = st.key;
+            savePrefs();
+            renderMarbleStylePicker();
+            drawBoard();
+          });
+          box.appendChild(btn);
+        });
+      }
+
+      function renderCardBackPicker() {
+        const box = document.getElementById('cardBackPicker');
+        if (!box) return;
+        box.innerHTML = '';
+        Object.entries(CARD_BACKS).forEach(([key, cb]) => {
+          const btn = document.createElement('button');
+          const active = (prefs.cardBack || 'blue') === key;
+          btn.className = `px-2 py-2 rounded-xl border-2 text-center transition-all ${
+            active ? 'border-amber-400 bg-amber-400/15' : 'border-[#170e09] bg-[#1e130d]'
+          }`;
+          btn.innerHTML = `<div class="w-6 h-8 mx-auto rounded ${cb.tw} border border-amber-100/80 flex items-center justify-center text-[8px] font-black ${cb.txt} mb-1">${cb.icon}</div><div class="text-[10px] font-bold text-amber-100">${cb.label}</div>`;
+          btn.addEventListener('click', () => {
+            prefs.cardBack = key;
+            savePrefs();
+            renderCardBackPicker();
+            drawBoard();
+          });
+          box.appendChild(btn);
+        });
+      }
+
       document.getElementById('btnMenuCustomize').addEventListener('click', () => {
         renderCustomizeModal();
+        renderMarbleStylePicker();
+        renderCardBackPicker();
         document.getElementById('customizeModal').classList.remove('hidden');
       });
       document.getElementById('btnMenuStats').addEventListener('click', () => {
@@ -2864,6 +3331,29 @@
         });
       });
 
+      document.querySelectorAll('.ai-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          prefs.aiDifficulty = btn.dataset.ai;
+          savePrefs();
+          syncSetupModalUI();
+          updateMenuSummary();
+        });
+      });
+
+      document.querySelectorAll('.emote-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const txt = btn.dataset.emote;
+          const mySeat = game.mode === 'online' ? online.mySeat : (game.mode === 'pass_play' ? game.currentPlayer : 0);
+          playSound('tap');
+          triggerEmote(mySeat, txt);
+          if (game.mode === 'online' && online.roomCode) {
+            const payload = { seat: mySeat, text: txt, ts: Date.now() };
+            online.lastEmoteTs = payload.ts;
+            fbRequest('PUT', `/rooms/${online.roomCode}/emote`, payload).catch(() => {});
+          }
+        });
+      });
+
       document.querySelectorAll('.speed-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           prefs.animSpeed = btn.dataset.speed;
@@ -2881,8 +3371,32 @@
         initGame(game.selectedModeInModal, qs);
       });
 
+      [0, 1, 2, 3].forEach(seatIdx => {
+        const badgeEl = document.getElementById(`playerBadge${seatIdx}`);
+        if (!badgeEl) return;
+        badgeEl.addEventListener('click', () => {
+          if (game.mode !== 'online' || game.currentPlayer !== seatIdx || isOnlineAi(seatIdx) || seatIdx === online.mySeat) return;
+          const now = Date.now();
+          if (online.lastNudgeSent && now - online.lastNudgeSent < 4000) return;
+          online.lastNudgeSent = now;
+          playSound('tap');
+          triggerEmote(seatIdx, '⏰ Your turn!');
+          fbRequest('PUT', `/rooms/${online.roomCode}/nudge`, {
+            targetSeat: seatIdx,
+            fromName: PLAYERS[online.mySeat].name,
+            ts: now,
+          }).catch(() => {});
+        });
+      });
+
       document.getElementById('btnPlayAgain').addEventListener('click', () => {
-        initGame(game.mode, game.quickStart);
+        if (game.mode === 'online') {
+          if (!online.isHost) return;
+          document.getElementById('winModal').classList.add('hidden');
+          initGame('online', game.quickStart);
+        } else {
+          initGame(game.mode, game.quickStart);
+        }
       });
 
       document.getElementById('btnWinMenu').addEventListener('click', () => {
@@ -3035,6 +3549,7 @@
             hands: game.hands,
             passSelections: game.passSelections.map(v => v === null ? -1 : v),
             marbles: game.marbles,
+            ticker: game.ticker || [],
           },
         };
         try {
@@ -3071,10 +3586,14 @@
           const rawPass = st.passSelections || {};
           game.passSelections = [0, 1, 2, 3].map(i => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
           game.marbles = st.marbles || [];
+          game.ticker = Array.isArray(st.ticker) ? st.ticker : [];
+          renderTicker();
+          document.getElementById('winModal').classList.add('hidden');
 
           document.getElementById('onlineModal').classList.add('hidden');
           document.getElementById('mainMenuScreen').classList.add('hidden');
           document.getElementById('modeBadge').textContent = `Family: ${online.roomCode}`;
+          resizeCanvas();
 
           const dealCount = DEAL_CYCLE[game.roundIndex % DEAL_CYCLE.length];
           document.getElementById('roundInfo').textContent = `Round ${game.roundIndex + 1} • Deal ${dealCount}`;
@@ -3083,9 +3602,28 @@
           if (data.eventTag === 'card_trade' && prevPhase === 'pass_card' && online.lastAnimatedVersion !== data.version) {
             online.lastAnimatedVersion = data.version;
             animateCardTrade(() => beginTurn());
+          } else if (game.phase === 'pass_card') {
+            const partner = getPartnerId(online.mySeat);
+            setStatus(game.passSelections[online.mySeat] === null
+              ? `Tap 1 card to pass to ${PLAYERS[partner].name}`
+              : 'Card locked in! Waiting for family...');
+            renderAll();
           } else {
             beginTurn();
           }
+        }
+        if (game.mode === 'online' && data.nudge && data.nudge.ts && data.nudge.ts !== online.lastNudgeTs) {
+          online.lastNudgeTs = data.nudge.ts;
+          if (data.nudge.targetSeat === online.mySeat) {
+            playSound('nudge');
+            buzz([40, 40, 40]);
+            triggerEmote(online.mySeat, '⏰ Your turn!');
+            setStatus(`👋 ${data.nudge.fromName} nudged you — your turn!`);
+          }
+        }
+        if (game.mode === 'online' && data.emote && data.emote.ts && data.emote.ts !== online.lastEmoteTs) {
+          online.lastEmoteTs = data.emote.ts;
+          triggerEmote(data.emote.seat, data.emote.text);
         }
         if (game.mode === 'online' && game.phase === 'pass_card' && data.passPicks) {
           for (let i = 0; i < 4; i++) {
@@ -3117,6 +3655,8 @@
       }
 
       document.getElementById('btnMenuOnline').addEventListener('click', () => {
+        const nameInput = document.getElementById('inpOnlineName');
+        if (nameInput && prefs.playerName && !nameInput.value) nameInput.value = prefs.playerName;
         showOnlineError('');
         document.getElementById('inpOnlineName').value = prefs.playerName || '';
         document.getElementById('inpFbUrl').value = prefs.firebaseDbUrl || '';
