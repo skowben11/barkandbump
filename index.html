@@ -1662,8 +1662,11 @@
         if (!badge) return;
         const old = badge.querySelector('.emote-bubble');
         if (old) old.remove();
+        const wrapper = badge.parentElement;
+        const isTop = wrapper ? (badge.offsetTop + badge.offsetHeight / 2 < wrapper.clientHeight * 0.45) : false;
+        const vPosCls = isTop ? '-bottom-7' : '-top-7';
         const bubble = document.createElement('div');
-        bubble.className = 'emote-bubble absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-300 text-stone-950 font-black text-[10px] whitespace-nowrap border-2 border-stone-950 shadow-lg z-30';
+        bubble.className = `emote-bubble absolute ${vPosCls} left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-300 text-stone-950 font-black text-[10px] whitespace-nowrap border-2 border-stone-950 shadow-lg z-30`;
         bubble.textContent = emoteText;
         badge.appendChild(bubble);
         setTimeout(() => bubble.remove(), 2300);
@@ -3812,6 +3815,8 @@
         }
         if (data.started && data.state && data.version !== online.version) {
           const prevPhase = game.phase;
+          const prevPlayer = game.currentPlayer;
+          const prevMarbles = (game.marbles || []).map(m => ({ ...m }));
           online.version = data.version;
           const st = data.state;
           game.mode = 'online';
@@ -3838,6 +3843,10 @@
           const dealCount = DEAL_CYCLE[game.roundIndex % DEAL_CYCLE.length];
           document.getElementById('roundInfo').textContent = `Round ${game.roundIndex + 1} • Deal ${dealCount}`;
           document.getElementById('roundMobile').textContent = `R${game.roundIndex + 1} • ${dealCount} cards`;
+
+          if (prevMarbles.length === game.marbles.length && (data.eventTag === 'turn' || data.eventTag === 'game_over') && prevPlayer !== online.mySeat) {
+            animateRemoteMarbleDiff(prevMarbles, game.marbles);
+          }
 
           if (data.eventTag === 'card_trade' && prevPhase === 'pass_card' && online.lastAnimatedVersion !== data.version) {
             online.lastAnimatedVersion = data.version;
@@ -3876,6 +3885,80 @@
             completeCardPassing();
           }
         }
+      }
+
+      function animateRemoteMarbleDiff(prevMarbles, newMarbles) {
+        const prevMap = new Map(prevMarbles.map(m => [m.id, m]));
+        const moved = [];
+        const bumped = [];
+        for (const m of newMarbles) {
+          const p = prevMap.get(m.id);
+          if (!p) continue;
+          if (p.state !== m.state || p.pos !== m.pos) {
+            if (p.state !== 'kennel' && m.state === 'kennel') bumped.push({ prev: p, curr: m });
+            else moved.push({ prev: p, curr: m });
+          }
+        }
+        bumped.forEach(({ prev, curr }) => {
+          const fromPt = getMarbleXY(prev);
+          const toPt = getMarbleXY(curr);
+          if (fromPt && toPt) {
+            addShockwave(fromPt, PLAYERS[curr.owner].color);
+            playSound('bump');
+            animateMarbleSegment(curr.id, fromPt, toPt, animDur(380), boardSize * 0.08, null);
+          }
+        });
+        if (moved.length === 2 &&
+            moved[0].prev.state === 'track' && moved[0].curr.state === 'track' &&
+            moved[1].prev.state === 'track' && moved[1].curr.state === 'track' &&
+            moved[0].curr.pos === moved[1].prev.pos && moved[1].curr.pos === moved[0].prev.pos) {
+          const p0 = getMarbleXY(moved[0].prev), c0 = getMarbleXY(moved[0].curr);
+          const p1 = getMarbleXY(moved[1].prev), c1 = getMarbleXY(moved[1].curr);
+          markLastMoved(moved[0].curr.id);
+          playSound('bump');
+          if (p0 && c0) animateMarbleSegment(moved[0].curr.id, p0, c0, animDur(380), boardSize * 0.09, null);
+          if (p1 && c1) animateMarbleSegment(moved[1].curr.id, p1, c1, animDur(380), -boardSize * 0.09, null);
+          return;
+        }
+        moved.forEach(({ prev, curr }) => {
+          markLastMoved(curr.id);
+          const fromPt = getMarbleXY(prev);
+          const toPt = getMarbleXY(curr);
+          if (!fromPt || !toPt) return;
+          if (prev.state === 'kennel') {
+            playSound('move');
+            animateMarbleSegment(curr.id, fromPt, toPt, animDur(260), boardSize * 0.055, null);
+            return;
+          }
+          const trySteps = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, -4];
+          let matchedSteps = null;
+          for (const st of trySteps) {
+            const dest = computeMoveWithHomeAdjust(prev, st);
+            if (dest && dest.state === curr.state && dest.pos === curr.pos) {
+              matchedSteps = st;
+              break;
+            }
+          }
+          if (matchedSteps !== null) {
+            const { pts } = buildStepWaypoints(prev, matchedSteps);
+            let idx = 0;
+            const hopMs = animDur(pts.length > 7 ? 85 : 115);
+            function hopNext() {
+              if (idx >= pts.length - 1) {
+                if (curr.state === 'home') playSound('home');
+                return;
+              }
+              playSound('hop');
+              const a = pts[idx], b = pts[idx + 1];
+              idx++;
+              animateMarbleSegment(curr.id, a, b, hopMs, boardSize * 0.028, hopNext);
+            }
+            hopNext();
+          } else {
+            playSound('move');
+            animateMarbleSegment(curr.id, fromPt, toPt, animDur(300), boardSize * 0.045, null);
+          }
+        });
       }
 
       function startOnlinePolling() {
