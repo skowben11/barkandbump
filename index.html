@@ -1197,13 +1197,21 @@
             setStatus(`Tap 1 card to pass to your partner (${PLAYERS[2].name})`);
             renderAll();
           } else if (game.mode === 'online') {
+            const initPicks = {};
             for (let p = 0; p < 4; p++) {
-              if (isOnlineAi(p)) game.passSelections[p] = chooseAiPassCard(p);
+              if (isOnlineAi(p)) {
+                game.passSelections[p] = chooseAiPassCard(p);
+                initPicks[p] = game.passSelections[p];
+              }
             }
             const partner = getPartnerId(online.mySeat);
             setStatus(`Tap 1 card to pass to ${PLAYERS[partner].name}`);
             renderAll();
-            if (online.isHost) pushOnlineState('round_start');
+            if (online.isHost) {
+              fbRequest('PUT', `/rooms/${online.roomCode}/passPicks`, initPicks)
+                .then(() => pushOnlineState('round_start'))
+                .catch(() => pushOnlineState('round_start'));
+            }
           } else {
             game.currentPlayer = 0;
             showPrivacyCurtain(0, 'Pass 1 Card to Partner', () => {
@@ -1499,13 +1507,9 @@
             if (game.passSelections[online.mySeat] !== null) return;
             game.passSelections[online.mySeat] = cardIdx;
             playSound('tap');
-            if (game.passSelections.every(s => s !== null)) {
-              completeCardPassing();
-            } else {
-              setStatus('Card locked in! Waiting for family...');
-              renderHand();
-              pushOnlineState('pass_pick');
-            }
+            setStatus('Card locked in! Waiting for family...');
+            renderHand();
+            fbRequest('PUT', `/rooms/${online.roomCode}/passPicks/${online.mySeat}`, cardIdx).catch(() => {});
             return;
           }
           game.passSelections[game.currentPlayer] = cardIdx;
@@ -2748,6 +2752,16 @@
             animateCardTrade(() => beginTurn());
           } else {
             beginTurn();
+          }
+        }
+        if (game.mode === 'online' && game.phase === 'pass_card' && data.passPicks) {
+          for (let i = 0; i < 4; i++) {
+            if (data.passPicks[i] !== undefined && data.passPicks[i] !== null) {
+              game.passSelections[i] = data.passPicks[i];
+            }
+          }
+          if (online.isHost && game.passSelections.every(sel => sel !== null)) {
+            completeCardPassing();
           }
         }
       }
