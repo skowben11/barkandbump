@@ -1015,7 +1015,7 @@
       }
 
       function isProtectedStart(marble) {
-        return marble.state === 'track' && marble.pos === PLAYERS[marble.owner].startIdx && marble.stepsMoved === 0;
+        return marble.state === 'track' && marble.pos === PLAYERS[marble.owner].startIdx && marble.stepsMoved === 0 && marble.freshStart !== false;
       }
 
       function computeMoveDestination(marble, steps) {
@@ -1640,6 +1640,7 @@
         marble.state = 'track';
         marble.pos = startIdx;
         marble.stepsMoved = 0;
+        marble.freshStart = true;
         markLastMoved(marble.id);
         const toPt = getMarbleXY(marble);
 
@@ -1709,6 +1710,7 @@
         marble.state = dest.state;
         marble.pos = dest.pos;
         marble.stepsMoved = dest.stepsMoved;
+        marble.freshStart = false;
 
         markLastMoved(marble.id);
         if (!wasHome && dest.state === 'home') {
@@ -1758,6 +1760,8 @@
         m2.pos = tmpPos;
         m1.stepsMoved = (m1.pos - PLAYERS[m1.owner].startIdx + TRACK_LEN) % TRACK_LEN;
         m2.stepsMoved = (m2.pos - PLAYERS[m2.owner].startIdx + TRACK_LEN) % TRACK_LEN;
+        m1.freshStart = false;
+        m2.freshStart = false;
         markLastMoved(m1.id);
         pushTicker(`${PLAYERS[playerId].name} swapped!`);
 
@@ -1983,6 +1987,7 @@
           marble.state = dest.state;
           marble.pos = dest.pos;
           marble.stepsMoved = dest.stepsMoved;
+          marble.freshStart = false;
           const toPt = getMarbleXY(marble);
 
           if (!wasHome && dest.state === 'home' && marble.owner === 0) {
@@ -2071,6 +2076,7 @@
           marble.state = dest.state;
           marble.pos = dest.pos;
           marble.stepsMoved = dest.stepsMoved;
+          marble.freshStart = false;
 
           let stepIdx = 0;
           const hopMs = animDur(100);
