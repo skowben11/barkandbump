@@ -269,7 +269,7 @@
           <div><strong class="text-white">Ace (A):</strong> Leave Kennel to Start, OR move <strong>1</strong> or <strong>11</strong> spaces.</div>
           <div><strong class="text-white">King (K):</strong> Leave Kennel to Start, OR move <strong>13</strong> spaces.</div>
           <div><strong class="text-white">Queen (Q):</strong> Move <strong>12</strong> spaces clockwise.</div>
-          <div><strong class="text-white">Jack (J):</strong> Swap any of your marbles in play with an opponent's marble in play (except on their Start spot).</div>
+          <div><strong class="text-white">Jack (J):</strong> Swap any of your marbles in play with any other player's marble in play—teammate or opponent (except fresh on their Start spot).</div>
           <div><strong class="text-white">7:</strong> Move 7 spaces with one marble, OR split 7 steps across your marbles. Any marble you land on is sent back to its Kennel!</div>
           <div><strong class="text-white">4:</strong> Move <strong>4 spaces forward OR backwards</strong> (your choice).</div>
           <div><strong class="text-white">Joker (★):</strong> Wild! Leave Kennel OR act as any card value.</div>
@@ -1074,7 +1074,6 @@
           const oppTrack = game.marbles.filter(m =>
             m.state === 'track' &&
             m.owner !== owner &&
-            (!isTeamsMode() || PLAYERS[m.owner].team !== PLAYERS[owner].team) &&
             !isProtectedStart(m)
           );
           if (trackMarbles.length > 0 && oppTrack.length > 0) {
@@ -1105,7 +1104,6 @@
           const oppTrack = game.marbles.filter(m =>
             m.state === 'track' &&
             m.owner !== owner &&
-            (!isTeamsMode() || PLAYERS[m.owner].team !== PLAYERS[owner].team) &&
             !isProtectedStart(m)
           );
           if (trackMarbles.length > 0 && oppTrack.length > 0) {
@@ -1638,11 +1636,10 @@
             const opps = game.marbles.filter(m =>
               m.state === 'track' &&
               m.owner !== owner &&
-              (!isTeamsMode() || PLAYERS[m.owner].team !== PLAYERS[owner].team) &&
               !isProtectedStart(m)
             );
             game.validTargets = opps.map(m => ({ marbleId: m.id }));
-            setStatus(`Tap an opponent's marble to swap with`);
+            setStatus(`Tap another player's marble to swap with`);
           } else {
             game.validTargets = myTrack.map(m => ({ marbleId: m.id }));
             setStatus(`Tap which of your marbles to swap`);
@@ -1704,11 +1701,10 @@
             const opps = game.marbles.filter(m =>
               m.state === 'track' &&
               m.owner !== owner &&
-              (!isTeamsMode() || PLAYERS[m.owner].team !== PLAYERS[owner].team) &&
               !isProtectedStart(m)
             );
             game.validTargets = opps.map(m => ({ marbleId: m.id }));
-            setStatus(`Now tap an opponent's marble to swap with`);
+            setStatus(`Now tap another player's marble to swap with`);
             playSound('tap');
             renderAll();
           } else {
