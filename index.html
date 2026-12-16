@@ -1214,7 +1214,7 @@
             for (let p = 0; p < 4; p++) {
               if (isOnlineAi(p)) {
                 game.passSelections[p] = chooseAiPassCard(p);
-                initPicks[p] = game.passSelections[p];
+                initPicks[p] = { round: game.roundIndex, idx: game.passSelections[p] };
               }
             }
             const partner = getPartnerId(online.mySeat);
@@ -1282,13 +1282,21 @@
         playSound('tap');
         setStatus('Partners are trading cards...');
         renderAll();
-        if (game.mode === 'online') pushOnlineState('card_trade');
+        if (game.mode === 'online') {
+          fbRequest('DELETE', `/rooms/${online.roomCode}/passPicks`).catch(() => {});
+          pushOnlineState('card_trade');
+        }
         animateCardTrade(() => beginTurn());
       }
 
       function beginTurn() {
         if (game.phase === 'menu') return;
         if (game.hands.every(h => h.length === 0)) {
+          if (game.mode === 'online' && !online.isHost) {
+            setStatus('Round complete — dealing next round...');
+            renderAll();
+            return;
+          }
           game.roundIndex++;
           startRound();
           return;
@@ -1540,13 +1548,20 @@
             playSound('tap');
             setStatus('Card locked in! Waiting for family...');
             renderHand();
-            fbRequest('PUT', `/rooms/${online.roomCode}/passPicks/${online.mySeat}`, cardIdx).catch(() => {});
+            fbRequest('PUT', `/rooms/${online.roomCode}/passPicks/${online.mySeat}`, { round: game.roundIndex, idx: cardIdx })
+              .then(() => {
+                if (online.isHost && game.phase === 'pass_card' && game.passSelections.every(sel => sel !== null)) {
+                  completeCardPassing();
+                }
+              })
+              .catch(() => {});
             return;
           }
-          game.passSelections[game.currentPlayer] = cardIdx;
           if (game.mode === 'teams_ai') {
+            game.passSelections[0] = cardIdx;
             completeCardPassing();
           } else {
+            game.passSelections[game.currentPlayer] = cardIdx;
             const nextP = game.currentPlayer + 1;
             if (nextP < 4) {
               game.currentPlayer = nextP;
@@ -2282,6 +2297,7 @@
         const viewPlayer = game.mode === 'pass_play' ? game.currentPlayer : (game.mode === 'online' ? online.mySeat : 0);
         const hand = game.hands[viewPlayer] || [];
         const isMyTurn = (game.mode === 'online' && game.phase === 'pass_card' && game.passSelections[online.mySeat] === null)
+          || (game.mode === 'teams_ai' && game.phase === 'pass_card' && game.passSelections[0] === null)
           || (isHuman(game.currentPlayer) && (game.mode !== 'pass_play' || viewPlayer === game.currentPlayer));
 
         document.getElementById('handLabel').textContent =
@@ -2300,7 +2316,7 @@
         hand.forEach((card, idx) => {
           const btn = document.createElement('button');
           const playable = game.phase === 'pass_card' || (isMyTurn && getCardOptions(viewPlayer, card).length > 0);
-          const isSelected = game.selectedCardIdx === idx && isMyTurn;
+          const isSelected = (game.phase === 'pass_card' && game.passSelections[viewPlayer] === idx) || (game.selectedCardIdx === idx && isMyTurn);
 
           btn.className = `card-tile relative flex flex-col items-center justify-between w-12 sm:w-13 h-[66px] sm:h-[72px] rounded-xl bg-amber-50 px-1 py-1.5 shrink-0 ${
             isSelected ? 'selected' : ''
@@ -2785,8 +2801,9 @@
         }
         if (game.mode === 'online' && game.phase === 'pass_card' && data.passPicks) {
           for (let i = 0; i < 4; i++) {
-            if (data.passPicks[i] !== undefined && data.passPicks[i] !== null) {
-              game.passSelections[i] = data.passPicks[i];
+            const pick = data.passPicks[i];
+            if (pick && typeof pick === 'object' && pick.round === game.roundIndex && typeof pick.idx === 'number') {
+              game.passSelections[i] = pick.idx;
             }
           }
           if (online.isHost && game.passSelections.every(sel => sel !== null)) {
