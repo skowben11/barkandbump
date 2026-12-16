@@ -930,26 +930,35 @@
         const owner = marble.owner;
 
         if (steps > 0) {
-          const enteringHome = marble.stepsMoved + steps > TRACK_LEN && marble.stepsMoved <= TRACK_LEN;
-          const trackStepsToCheck = enteringHome ? (TRACK_LEN - marble.stepsMoved) : steps;
-          for (let s = 1; s <= trackStepsToCheck; s++) {
+          const canTryHome = marble.stepsMoved + steps > TRACK_LEN && marble.stepsMoved <= TRACK_LEN;
+          if (canTryHome) {
+            const homeIdx = (marble.stepsMoved + steps) - TRACK_LEN - 1;
+            let homeOpen = homeIdx >= 0 && homeIdx < 4;
+            if (homeOpen) {
+              for (let h = 0; h <= homeIdx; h++) {
+                if (marbleAtHome(owner, h)) { homeOpen = false; break; }
+              }
+            }
+            if (homeOpen) {
+              const trackStepsToCheck = TRACK_LEN - marble.stepsMoved;
+              for (let s = 1; s <= trackStepsToCheck; s++) {
+                const stepPos = (marble.pos + s) % TRACK_LEN;
+                const occ = marbleAtTrack(stepPos);
+                if (occ && isProtectedStart(occ)) return null;
+              }
+              return { state: 'home', pos: homeIdx, stepsMoved: TRACK_LEN + 1 + homeIdx };
+            }
+          }
+
+          for (let s = 1; s <= steps; s++) {
             const stepPos = (marble.pos + s) % TRACK_LEN;
             const occ = marbleAtTrack(stepPos);
             if (occ && isProtectedStart(occ)) return null;
           }
-
-          if (enteringHome) {
-            const homeIdx = (marble.stepsMoved + steps) - TRACK_LEN - 1;
-            if (homeIdx >= 0 && homeIdx < 4) {
-              for (let h = 0; h <= homeIdx; h++) {
-                if (marbleAtHome(owner, h)) return null;
-              }
-              return { state: 'home', pos: homeIdx, stepsMoved: TRACK_LEN + 1 + homeIdx };
-            }
-            return null;
-          }
           const newPos = (marble.pos + steps) % TRACK_LEN;
-          return { state: 'track', pos: newPos, stepsMoved: marble.stepsMoved + steps };
+          const rawSteps = marble.stepsMoved + steps;
+          const wrappedSteps = rawSteps > TRACK_LEN ? ((rawSteps - 1) % TRACK_LEN) + 1 : rawSteps;
+          return { state: 'track', pos: newPos, stepsMoved: wrappedSteps };
         } else {
           const absSteps = Math.abs(steps);
           for (let s = 1; s <= absSteps; s++) {
@@ -1004,6 +1013,12 @@
             if (m.stepsMoved + 1 > TRACK_LEN && m.stepsMoved <= TRACK_LEN) {
               if (!homeAt(owner, 0)) {
                 dest = { state: 'home', pos: 0, stepsMoved: TRACK_LEN + 1 };
+              } else {
+                const newPos = (m.pos + 1) % TRACK_LEN;
+                const occ = marbleAt(newPos);
+                if (!(occ && isProt(occ))) {
+                  dest = { state: 'track', pos: newPos, stepsMoved: 1 };
+                }
               }
             } else {
               const newPos = (m.pos + 1) % TRACK_LEN;
@@ -1227,11 +1242,29 @@
 
       function chooseAiPassCard(aiId) {
         const hand = game.hands[aiId];
+        if (!hand || hand.length === 0) return 0;
+        const isStarter = (c) => c.rank === 'A' || c.rank === 'K' || c.rank === 'JOKER';
+        const starterIndices = hand.map((c, i) => isStarter(c) ? i : -1).filter(i => i !== -1);
+        const aiInPlay = game.marbles.some(m => m.owner === aiId && (m.state === 'track' || m.state === 'home'));
         const partner = getPartnerId(aiId);
         const partnerInKennel = game.marbles.some(m => m.owner === partner && m.state === 'kennel');
-        if (partnerInKennel) {
-          const starterIdx = hand.findIndex(c => c.rank === 'A' || c.rank === 'K' || c.rank === 'JOKER');
-          if (starterIdx !== -1) return starterIdx;
+
+        // Help self first: never give away your only starter if you have no marbles in play
+        const canSpareStarter = aiInPlay ? starterIndices.length >= 1 : starterIndices.length >= 2;
+        if (partnerInKennel && canSpareStarter) {
+          // Prefer passing K or A before JOKER
+          const nonJoker = starterIndices.find(i => hand[i].rank !== 'JOKER');
+          return nonJoker !== undefined ? nonJoker : starterIndices[0];
+        }
+
+        // Otherwise pick a non-starter card (preferring unplayable / low-value cards)
+        const nonStarters = hand.map((c, i) => !isStarter(c) ? i : -1).filter(i => i !== -1);
+        if (nonStarters.length > 0) {
+          if (!aiInPlay) {
+            const unplayable = nonStarters.find(i => getCardOptions(aiId, hand[i]).length === 0);
+            if (unplayable !== undefined) return unplayable;
+          }
+          return nonStarters[0];
         }
         return 0;
       }
