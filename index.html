@@ -217,6 +217,26 @@
       <span id="pName3" class="text-[11px] font-extrabold text-amber-50 max-w-[68px] truncate">East</span>
       <span id="pCards3" class="text-[10px] font-bold text-amber-300/80">6</span>
     </div>
+    <div id="playerBadge4" class="hidden pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all">
+      <span id="pAvatar4" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] border border-stone-950 shrink-0">🦁</span>
+      <span id="pName4" class="text-[11px] font-extrabold text-amber-50 max-w-[68px] truncate">P5</span>
+      <span id="pCards4" class="text-[10px] font-bold text-amber-300/80">6</span>
+    </div>
+    <div id="playerBadge5" class="hidden pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all">
+      <span id="pAvatar5" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] border border-stone-950 shrink-0">🐸</span>
+      <span id="pName5" class="text-[11px] font-extrabold text-amber-50 max-w-[68px] truncate">P6</span>
+      <span id="pCards5" class="text-[10px] font-bold text-amber-300/80">6</span>
+    </div>
+    <div id="playerBadge6" class="hidden pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all">
+      <span id="pAvatar6" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] border border-stone-950 shrink-0">🐼</span>
+      <span id="pName6" class="text-[11px] font-extrabold text-amber-50 max-w-[68px] truncate">P7</span>
+      <span id="pCards6" class="text-[10px] font-bold text-amber-300/80">6</span>
+    </div>
+    <div id="playerBadge7" class="hidden pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all">
+      <span id="pAvatar7" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] border border-stone-950 shrink-0">🐾</span>
+      <span id="pName7" class="text-[11px] font-extrabold text-amber-50 max-w-[68px] truncate">P8</span>
+      <span id="pCards7" class="text-[10px] font-bold text-amber-300/80">6</span>
+    </div>
 
     <canvas id="boardCanvas" class="block touch-manipulation"></canvas>
 
@@ -317,6 +337,14 @@
         <button id="btnCloseNewGame" class="text-amber-200/70 hover:text-white text-base px-2 py-0.5 font-bold">✕</button>
       </div>
       <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#1e130d] border-2 border-[#170e09]">
+          <span class="text-xs font-bold text-amber-100">Players</span>
+          <div class="flex gap-1">
+            <button data-pcount="4" class="pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950">4P</button>
+            <button data-pcount="6" class="pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100">6P</button>
+            <button data-pcount="8" class="pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100">8P</button>
+          </div>
+        </div>
         <div>
           <label class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-200/70 mb-1.5">Game Mode</label>
           <div class="grid grid-cols-1 gap-2">
@@ -477,6 +505,14 @@
               Save Server Link
             </button>
           </div>
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#120b07] border border-[#170e09]">
+            <span class="text-[11px] font-bold text-amber-100">Table Size</span>
+            <div class="flex gap-1">
+              <button data-opcount="4" class="online-pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950">4P</button>
+              <button data-opcount="6" class="online-pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100">6P</button>
+              <button data-opcount="8" class="online-pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100">8P</button>
+            </div>
+          </div>
           <button id="btnCreateRoom" class="cartoon-btn w-full py-3 rounded-xl font-black text-sm bg-amber-400 hover:bg-amber-300 text-stone-950">
             Create Family Room
           </button>
@@ -534,7 +570,8 @@
 
   <script>
     (() => {
-      const TRACK_LEN = 64;
+      let NUM_PLAYERS = 4;
+      let TRACK_LEN = 64;
       const DEAL_CYCLE = [6, 5, 4, 3, 2];
 
       const COLOR_PALETTES = {
@@ -569,6 +606,7 @@
         feltTheme: 'crimson',
         animSpeed: 'normal',
         mode: 'teams_ai',
+        playerCount: 4,
         quickStart: false,
         playerName: '',
         myAvatar: '🐶',
@@ -606,15 +644,15 @@
       }
 
       const AI_NAME_POOL = ['Maya', 'Leo', 'Sam', 'Chloe', 'Eli', 'Nora', 'Owen', 'Ruby', 'Max', 'Zoe', 'Liam', 'Tess', 'Jude', 'Vera', 'Cole', 'Mina'];
-      function pickRandomAiNames() {
+      function pickRandomAiNames(count = 7) {
         const pool = [...AI_NAME_POOL];
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
-        return pool.slice(0, 3);
+        return pool.slice(0, count);
       }
-      const initialAiNames = pickRandomAiNames();
+      const initialAiNames = pickRandomAiNames(7);
 
       let PLAYERS = [
         { id: 0, name: 'You',             ...COLOR_PALETTES.green,  startIdx: 0,  team: 0 },
@@ -623,22 +661,27 @@
         { id: 3, name: initialAiNames[2], ...COLOR_PALETTES.red,    startIdx: 48, team: 1 },
       ];
 
-      function applyTheme() {
+      function setPlayerCount(count) {
+        const n = (count === 6 || count === 8) ? count : 4;
+        NUM_PLAYERS = n;
+        TRACK_LEN = n * 16;
         const order = ['green', 'yellow', 'purple', 'red', 'blue', 'orange', 'teal', 'pink'];
         const chosen = COLOR_PALETTES[prefs.playerColor] ? prefs.playerColor : 'green';
         const others = order.filter(k => k !== chosen);
-        const seats = [chosen, others[0], others[1], others[2]];
-        const existingNames = PLAYERS.map(p => p.name);
-        const names = (existingNames[1] && existingNames[1] !== 'West') ? existingNames : ['You', ...pickRandomAiNames()];
-        const starts = [0, 16, 32, 48];
-        const teams = [0, 1, 0, 1];
+        const seats = [chosen, ...others.slice(0, n - 1)];
+        const fallbackNames = ['You', ...pickRandomAiNames(n - 1)];
+        const numTeams = n / 2;
         PLAYERS = seats.map((key, i) => ({
           id: i,
-          name: names[i],
+          name: (PLAYERS[i] && PLAYERS[i].name && PLAYERS[i].name !== 'West') ? PLAYERS[i].name : fallbackNames[i],
           ...COLOR_PALETTES[key],
-          startIdx: starts[i],
-          team: teams[i],
+          startIdx: i * 16,
+          team: i % numTeams,
         }));
+      }
+
+      function applyTheme() {
+        setPlayerCount(game.mode === 'online' ? NUM_PLAYERS : (prefs.playerCount || 4));
 
         const felt = FELT_THEMES[prefs.feltTheme] || FELT_THEMES.crimson;
         const body = document.getElementById('appBody');
@@ -655,8 +698,9 @@
       }
 
       function updateMenuSummary() {
-        const modeText = prefs.mode === 'teams_ai' ? '2v2 Teams' : prefs.mode === 'ffa_ai' ? 'Free-For-All' : 'Pass & Play';
-        const startText = prefs.quickStart ? 'Quick Start' : 'Standard Start';
+        const pc = prefs.playerCount || 4;
+        const teamLabel = pc === 4 ? '2v2 Teams' : `${pc / 2} Pairs (${pc}P)`;
+        const modeText = prefs.mode === 'teams_ai' ? teamLabel : prefs.mode === 'ffa_ai' ? `${pc}P FFA` : `${pc}P Pass & Play`;
         const spdText = prefs.animSpeed === 'slow' ? 'Slow Speed' : prefs.animSpeed === 'fast' ? 'Fast Animations' : 'Normal Speed';
         const aiText = (prefs.aiDifficulty || 'smart') === 'smart' ? 'Smart AI' : 'Casual AI';
         document.getElementById('menuSummary').textContent = `${modeText} • ${aiText} • ${spdText}`;
@@ -927,7 +971,8 @@
         const suits = ['♠', '♥', '♦', '♣'];
         const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
         const deck = [];
-        for (let d = 0; d < 2; d++) {
+        const numDecks = NUM_PLAYERS > 4 ? 3 : 2;
+        for (let d = 0; d < numDecks; d++) {
           for (const s of suits) {
             for (const r of ranks) {
               deck.push({ rank: r, suit: s, isRed: s === '♥' || s === '♦' });
@@ -992,7 +1037,7 @@
       }
 
       function getPartnerId(playerId) {
-        return (playerId + 2) % 4;
+        return (playerId + NUM_PLAYERS / 2) % NUM_PLAYERS;
       }
 
       function allMarblesHome(playerId) {
@@ -1218,38 +1263,37 @@
         game.shockwaves = [];
         game.lastMovedMarbleId = null;
         game.lastMovedUntil = 0;
-        game.matchStats = { bumps: [0, 0, 0, 0], homes: [0, 0, 0, 0] };
+        if (mode !== 'online') setPlayerCount(prefs.playerCount || 4);
+        game.matchStats = {
+          bumps: Array(NUM_PLAYERS).fill(0),
+          homes: Array(NUM_PLAYERS).fill(0),
+        };
         game.ticker = [];
         renderTicker();
         game.isAnimating = false;
         game.mode = mode;
         game.quickStart = quickStart;
         if (mode === 'teams_ai' || mode === 'ffa_ai') {
-          const aiNames = pickRandomAiNames();
+          const aiNames = pickRandomAiNames(NUM_PLAYERS - 1);
           PLAYERS[0].name = 'You';
-          PLAYERS[1].name = aiNames[0];
-          PLAYERS[2].name = aiNames[1];
-          PLAYERS[3].name = aiNames[2];
+          for (let p = 1; p < NUM_PLAYERS; p++) PLAYERS[p].name = aiNames[p - 1];
         } else if (mode === 'pass_play') {
-          PLAYERS[0].name = 'Player 1';
-          PLAYERS[1].name = 'Player 2';
-          PLAYERS[2].name = 'Player 3';
-          PLAYERS[3].name = 'Player 4';
+          for (let p = 0; p < NUM_PLAYERS; p++) PLAYERS[p].name = `Player ${p + 1}`;
         }
         game.roundIndex = 0;
-        game.dealer = 3;
+        game.dealer = NUM_PLAYERS - 1;
         game.currentPlayer = 0;
         game.deck = createDeck();
         game.discard = [];
-        game.hands = [[], [], [], []];
-        game.passSelections = [null, null, null, null];
+        game.hands = Array.from({ length: NUM_PLAYERS }, () => []);
+        game.passSelections = Array(NUM_PLAYERS).fill(null);
         game.selectedCardIdx = null;
         game.pendingMove = null;
         game.validTargets = [];
 
         game.marbles = [];
         let id = 0;
-        for (let p = 0; p < 4; p++) {
+        for (let p = 0; p < NUM_PLAYERS; p++) {
           for (let m = 0; m < 4; m++) {
             if (quickStart && m === 0) {
               game.marbles.push({
@@ -1258,6 +1302,7 @@
                 state: 'track',
                 pos: PLAYERS[p].startIdx,
                 stepsMoved: 0,
+                freshStart: true,
                 kennelSlot: m
               });
             } else {
@@ -1273,25 +1318,27 @@
           }
         }
 
+        const teamLabel = NUM_PLAYERS === 4 ? '2v2 Teams' : `${NUM_PLAYERS / 2} Pairs (${NUM_PLAYERS}P)`;
         document.getElementById('modeBadge').textContent =
-          mode === 'teams_ai' ? '2v2 Teams' : mode === 'ffa_ai' ? 'Free-For-All' : 'Pass & Play';
+          mode === 'teams_ai' ? teamLabel : mode === 'ffa_ai' ? `${NUM_PLAYERS}P Free-For-All` : `${NUM_PLAYERS}P Pass & Play`;
         document.getElementById('winModal').classList.add('hidden');
         document.getElementById('mainMenuScreen').classList.add('hidden');
+        resizeCanvas();
         startRound();
       }
 
       function startRound() {
         const dealCount = DEAL_CYCLE[game.roundIndex % DEAL_CYCLE.length];
-        game.dealer = (game.dealer + 1) % 4;
-        game.currentPlayer = (game.dealer + 1) % 4;
-        game.hands = [[], [], [], []];
-        game.passSelections = [null, null, null, null];
+        game.dealer = (game.dealer + 1) % NUM_PLAYERS;
+        game.currentPlayer = (game.dealer + 1) % NUM_PLAYERS;
+        game.hands = Array.from({ length: NUM_PLAYERS }, () => []);
+        game.passSelections = Array(NUM_PLAYERS).fill(null);
         game.selectedCardIdx = null;
         game.pendingMove = null;
         game.validTargets = [];
 
         for (let c = 0; c < dealCount; c++) {
-          for (let p = 0; p < 4; p++) {
+          for (let p = 0; p < NUM_PLAYERS; p++) {
             game.hands[p].push(drawCard());
           }
         }
@@ -1302,14 +1349,14 @@
         if (isTeamsMode()) {
           game.phase = 'pass_card';
           if (game.mode === 'teams_ai') {
-            [1, 2, 3].forEach(ai => {
+            for (let ai = 1; ai < NUM_PLAYERS; ai++) {
               game.passSelections[ai] = chooseAiPassCard(ai);
-            });
-            setStatus(`Tap 1 card to pass to your partner (${PLAYERS[2].name})`);
+            }
+            setStatus(`Tap 1 card to pass to your partner (${PLAYERS[getPartnerId(0)].name})`);
             renderAll();
           } else if (game.mode === 'online') {
             const initPicks = {};
-            for (let p = 0; p < 4; p++) {
+            for (let p = 0; p < NUM_PLAYERS; p++) {
               if (isOnlineAi(p)) {
                 game.passSelections[p] = chooseAiPassCard(p);
                 initPicks[p] = { round: game.roundIndex, idx: game.passSelections[p] };
@@ -1386,17 +1433,17 @@
       }
 
       function completeCardPassing() {
-        const passed = [null, null, null, null];
-        for (let p = 0; p < 4; p++) {
+        const passed = Array(NUM_PLAYERS).fill(null);
+        for (let p = 0; p < NUM_PLAYERS; p++) {
           const idx = game.passSelections[p] ?? 0;
           passed[p] = game.hands[p].splice(idx, 1)[0];
         }
-        for (let p = 0; p < 4; p++) {
+        for (let p = 0; p < NUM_PLAYERS; p++) {
           const partner = getPartnerId(p);
           if (passed[p]) game.hands[partner].push(passed[p]);
         }
         game.phase = 'play';
-        game.currentPlayer = (game.dealer + 1) % 4;
+        game.currentPlayer = (game.dealer + 1) % NUM_PLAYERS;
         playSound('tap');
         setStatus('Partners are trading cards...');
         renderAll();
@@ -1465,10 +1512,14 @@
           setStatus(`${PLAYERS[p].name} is thinking...`);
           renderAll();
         } else {
+          if (game.aiTimer) clearTimeout(game.aiTimer);
           game.phase = 'ai_thinking';
           setStatus(`${PLAYERS[p].name} is thinking...`);
           renderAll();
-          game.aiTimer = setTimeout(() => executeAiTurn(p), animDur(480));
+          game.aiTimer = setTimeout(() => {
+            try { executeAiTurn(p); }
+            catch (e) { game.isAnimating = false; advanceTurn(); }
+          }, animDur(480));
         }
       }
 
@@ -1477,27 +1528,37 @@
           if (game.mode === 'online') pushOnlineState('game_over');
           return;
         }
-        game.currentPlayer = (game.currentPlayer + 1) % 4;
+        game.currentPlayer = (game.currentPlayer + 1) % NUM_PLAYERS;
         if (game.mode === 'online') pushOnlineState('turn');
         beginTurn();
       }
 
       function checkWin() {
         if (isTeamsMode()) {
-          const team0Win = allMarblesHome(0) && allMarblesHome(2);
-          const team1Win = allMarblesHome(1) && allMarblesHome(3);
-          if (team0Win || team1Win) {
+          const numTeams = NUM_PLAYERS / 2;
+          let winTeam = -1;
+          for (let t = 0; t < numTeams; t++) {
+            if (allMarblesHome(t) && allMarblesHome(t + numTeams)) {
+              winTeam = t;
+              break;
+            }
+          }
+          if (winTeam !== -1) {
+            const pA = winTeam;
+            const pB = winTeam + numTeams;
+            const myTeam = game.mode === 'online' ? PLAYERS[online.mySeat].team : 0;
+            const didIWin = winTeam === myTeam;
             game.phase = 'game_over';
             playSound('win');
             if (game.mode !== 'pass_play') {
               stats.gamesPlayed++;
-              if (team0Win) stats.wins++;
+              if (didIWin) stats.wins++;
               saveStats();
             }
-            document.getElementById('winTitle').textContent = team0Win ? `Team ${PLAYERS[0].label} & ${PLAYERS[2].label} Wins!` : `Team ${PLAYERS[1].label} & ${PLAYERS[3].label} Wins!`;
-            document.getElementById('winSub').textContent = team0Win
+            document.getElementById('winTitle').textContent = `Team ${PLAYERS[pA].label} & ${PLAYERS[pB].label} Wins!`;
+            document.getElementById('winSub').textContent = didIWin
               ? 'All 8 team marbles made it safely Home!'
-              : 'Opponents got all 8 marbles Home first.';
+              : `${PLAYERS[pA].name} & ${PLAYERS[pB].name} got all 8 marbles Home first.`;
             populateWinAwards();
             launchConfetti();
             const againBtn = document.getElementById('btnPlayAgain');
@@ -1515,7 +1576,7 @@
             return true;
           }
         } else {
-          for (let p = 0; p < 4; p++) {
+          for (let p = 0; p < NUM_PLAYERS; p++) {
             if (allMarblesHome(p)) {
               game.phase = 'game_over';
               playSound('win');
@@ -1578,9 +1639,9 @@
         const bumps = game.matchStats?.bumps || [0, 0, 0, 0];
         const homes = game.matchStats?.homes || [0, 0, 0, 0];
         let topBumpP = 0, topHomeP = 0;
-        for (let i = 1; i < 4; i++) {
-          if (bumps[i] > bumps[topBumpP]) topBumpP = i;
-          if (homes[i] > homes[topHomeP]) topHomeP = i;
+        for (let i = 1; i < NUM_PLAYERS; i++) {
+          if ((bumps[i] || 0) > (bumps[topBumpP] || 0)) topBumpP = i;
+          if ((homes[i] || 0) > (homes[topHomeP] || 0)) topHomeP = i;
         }
         box.innerHTML = `
           <div class="bg-[#1e130d] border border-[#130b07] rounded-xl p-2.5">
@@ -1630,7 +1691,7 @@
       function executeLeaveKennel(playerId, cardIdx) {
         const owner = getControlledOwner(playerId);
         const marble = game.marbles.find(m => m.owner === owner && m.state === 'kennel');
-        if (!marble) return;
+        if (!marble) { game.isAnimating = false; advanceTurn(); return; }
 
         game.isAnimating = true;
         const fromPt = getMarbleXY(marble);
@@ -1679,7 +1740,7 @@
       function executeStandardMove(playerId, cardIdx, marbleId, steps, forceSweep7 = false) {
         const marble = game.marbles.find(m => m.id === marbleId);
         const dest = computeMoveWithHomeAdjust(marble, steps);
-        if (!dest) return;
+        if (!dest) { game.isAnimating = false; advanceTurn(); return; }
 
         game.isAnimating = true;
         const { pts } = buildStepWaypoints(marble, steps);
@@ -1749,7 +1810,7 @@
       function executeJackSwap(playerId, cardIdx, myMarbleId, oppMarbleId) {
         const m1 = game.marbles.find(m => m.id === myMarbleId);
         const m2 = game.marbles.find(m => m.id === oppMarbleId);
-        if (!m1 || !m2) return;
+        if (!m1 || !m2) { game.isAnimating = false; advanceTurn(); return; }
 
         game.isAnimating = true;
         const p1 = getMarbleXY(m1);
@@ -1802,7 +1863,7 @@
           } else {
             game.passSelections[game.currentPlayer] = cardIdx;
             const nextP = game.currentPlayer + 1;
-            if (nextP < 4) {
+            if (nextP < NUM_PLAYERS) {
               game.currentPlayer = nextP;
               showPrivacyCurtain(nextP, `Pass 1 Card to Partner`, () => {
                 setStatus(`${PLAYERS[nextP].name}: Tap 1 card to pass to ${PLAYERS[getPartnerId(nextP)].name}`);
@@ -2122,7 +2183,7 @@
         const oppApproachingStart = game.marbles.some(m =>
           isOpponent(m.owner) && m.state === 'track' && distBehind(m.pos, startIdx) > 0 && distBehind(m.pos, startIdx) <= 13
         );
-        const oppNearingWin = [0, 1, 2, 3].some(p =>
+        const oppNearingWin = PLAYERS.some((_, p) =>
           isOpponent(p) && game.marbles.filter(m => m.owner === p && m.state === 'home').length >= 3
         );
         const myTeamHome = game.marbles.filter(m =>
@@ -2276,7 +2337,7 @@
                   }
                   sim.state = nxt.state; sim.pos = nxt.pos; sim.stepsMoved = nxt.stepsMoved;
                 }
-                const setsUpHome = dest.state === 'track' && dest.stepsMoved >= 56;
+                const setsUpHome = dest.state === 'track' && dest.stepsMoved >= TRACK_LEN - 8;
                 if (hand.length >= 2 && !enteredHome && !bumpedOpp && dangerDelta <= 0 && !setsUpHome) {
                   score -= 12; // Softly prefer saving 7 for finishing or bumping
                 }
@@ -2365,16 +2426,16 @@
                   if (isOpponent(other.owner)) {
                     const gain = other.stepsMoved - myM.stepsMoved;
                     score = gain + 10;
-                    if (other.stepsMoved >= 48 || (oppNearingWin && other.stepsMoved >= 36)) score += 75;
-                    if (gain < 15 && other.stepsMoved < 45 && !oppNearingWin) score -= 40; // Hold Jack for better spot
+                    if (other.stepsMoved >= TRACK_LEN - 16 || (oppNearingWin && other.stepsMoved >= TRACK_LEN - 28)) score += 75;
+                    if (gain < 15 && other.stepsMoved < TRACK_LEN - 19 && !oppNearingWin) score -= 40; // Hold Jack for better spot
                   } else if (isPartner(other.owner)) {
                     const partnerNewSteps = (myM.pos - PLAYERS[other.owner].startIdx + TRACK_LEN) % TRACK_LEN;
                     const myNewSteps = (other.pos - PLAYERS[owner].startIdx + TRACK_LEN) % TRACK_LEN;
                     const teamGain = (myNewSteps - myM.stepsMoved) + (partnerNewSteps - other.stepsMoved);
                     if ((myNewSteps > myM.stepsMoved && partnerNewSteps > other.stepsMoved) ||
-                        ((partnerNewSteps >= 55 || myNewSteps >= 55) && teamGain >= 15)) {
+                        ((partnerNewSteps >= TRACK_LEN - 9 || myNewSteps >= TRACK_LEN - 9) && teamGain >= 15)) {
                       score = teamGain + 65;
-                      if (partnerNewSteps >= 56 || myNewSteps >= 56) score += 25;
+                      if (partnerNewSteps >= TRACK_LEN - 8 || myNewSteps >= TRACK_LEN - 8) score += 25;
                     }
                   }
                   if (score > bestScore) {
@@ -2438,63 +2499,153 @@
         boardSize = size;
         const cx = size / 2;
         const cy = size / 2;
-        const d = size * 0.0365;
-
-        const cleanQuad = [
-          [ 2.0 * d,  9.2 * d],
-          [ 1.0 * d,  9.2 * d],
-          [ 0.0 * d,  9.2 * d],
-          [-1.0 * d,  9.2 * d],
-          [-2.0 * d,  9.2 * d],
-          [-2.0 * d,  8.2 * d],
-          [-2.0 * d,  7.2 * d],
-          [-2.0 * d,  6.2 * d],
-          [-2.0 * d,  5.2 * d],
-          [-2.8 * d,  4.4 * d],
-          [-3.6 * d,  3.6 * d],
-          [-4.4 * d,  2.8 * d],
-          [-5.2 * d,  2.0 * d],
-          [-6.2 * d,  2.0 * d],
-          [-7.2 * d,  2.0 * d],
-          [-8.2 * d,  2.0 * d],
-        ];
-
-        function rotCW(x, y, times) {
-          let rx = x, ry = y;
-          for (let t = 0; t < times; t++) {
-            const nx = -ry;
-            const ny = rx;
-            rx = nx;
-            ry = ny;
-          }
-          return { x: cx + rx, y: cy + ry };
-        }
-
         trackCoords = [];
-        homeCoords = [[], [], [], []];
-        kennelCoords = [[], [], [], []];
-
+        homeCoords = Array.from({ length: NUM_PLAYERS }, () => []);
+        kennelCoords = Array.from({ length: NUM_PLAYERS }, () => []);
         const viewRot = (game.mode === 'online' && online.mySeat > 0) ? online.mySeat : 0;
 
-        for (let p = 0; p < 4; p++) {
-          const visualSlot = (p - viewRot + 4) % 4;
-          cleanQuad.forEach(([lx, ly]) => {
-            trackCoords.push(rotCW(lx, ly, visualSlot));
-          });
-
-          const hPts = [
-            [ 0.70 * d, 7.85 * d],
-            [-0.25 * d, 6.90 * d],
-            [-0.25 * d, 5.80 * d],
-            [-0.25 * d, 4.70 * d],
+        if (NUM_PLAYERS === 4) {
+          const d = size * 0.0365;
+          const cleanQuad = [
+            [ 2.0 * d,  9.2 * d],
+            [ 1.0 * d,  9.2 * d],
+            [ 0.0 * d,  9.2 * d],
+            [-1.0 * d,  9.2 * d],
+            [-2.0 * d,  9.2 * d],
+            [-2.0 * d,  8.2 * d],
+            [-2.0 * d,  7.2 * d],
+            [-2.0 * d,  6.2 * d],
+            [-2.0 * d,  5.2 * d],
+            [-2.8 * d,  4.4 * d],
+            [-3.6 * d,  3.6 * d],
+            [-4.4 * d,  2.8 * d],
+            [-5.2 * d,  2.0 * d],
+            [-6.2 * d,  2.0 * d],
+            [-7.2 * d,  2.0 * d],
+            [-8.2 * d,  2.0 * d],
           ];
-          hPts.forEach(([hx, hy]) => {
-            homeCoords[p].push(rotCW(hx, hy, visualSlot));
+          function rotCW(x, y, times) {
+            let rx = x, ry = y;
+            for (let t = 0; t < times; t++) {
+              const nx = -ry;
+              const ny = rx;
+              rx = nx;
+              ry = ny;
+            }
+            return { x: cx + rx, y: cy + ry };
+          }
+          for (let p = 0; p < 4; p++) {
+            const visualSlot = (p - viewRot + 4) % 4;
+            cleanQuad.forEach(([lx, ly]) => trackCoords.push(rotCW(lx, ly, visualSlot)));
+            [
+              [ 0.70 * d, 7.85 * d],
+              [-0.25 * d, 6.90 * d],
+              [-0.25 * d, 5.80 * d],
+              [-0.25 * d, 4.70 * d],
+            ].forEach(([hx, hy]) => homeCoords[p].push(rotCW(hx, hy, visualSlot)));
+            [-1.5, -0.5, 0.5, 1.5].forEach(k => {
+              kennelCoords[p].push(rotCW(k * 1.12 * d, 10.7 * d, visualSlot));
+            });
+          }
+          return;
+        }
+
+        // Exact corner-pinned straight-segment uDog geometry for 6P (oval) & 8P (circle)
+        const sectorAng = (2 * Math.PI) / NUM_PLAYERS;
+        const baseTheta0 = NUM_PLAYERS === 6 ? (Math.PI * 2 / 3) : (Math.PI / 2);
+
+        function boardEllipse(theta, scale) {
+          if (NUM_PLAYERS === 6) {
+            return { x: cx + size * 0.478 * scale * Math.cos(theta), y: cy + size * 0.369 * scale * Math.sin(theta) };
+          }
+          return { x: cx + size * 0.484 * scale * Math.cos(theta), y: cy + size * 0.484 * scale * Math.sin(theta) };
+        }
+
+        // Build each sector's 4 corners: outerRight(0), outerLeft(4), innerLeft(8), innerRight(12 of next)
+        const d = size * (NUM_PLAYERS === 6 ? 0.0295 : 0.0258);
+        const armDepth = 4.0 * d;
+        const sectors = [];
+        if (NUM_PLAYERS === 6) {
+          const alpha = (22 * Math.PI) / 180;
+          const rEnd = size * 0.38;
+          const xs = size * 0.16;
+          const ys = size * 0.27;
+          const arms6 = [
+            { mx: cx - xs,   my: cy + ys, ang: Math.PI / 2 + alpha },   // Bottom-Left
+            { mx: cx - rEnd, my: cy,      ang: Math.PI },               // Left
+            { mx: cx - xs,   my: cy - ys, ang: -Math.PI / 2 - alpha },  // Top-Left
+            { mx: cx + xs,   my: cy - ys, ang: -Math.PI / 2 + alpha },  // Top-Right
+            { mx: cx + rEnd, my: cy,      ang: 0 },                     // Right
+            { mx: cx + xs,   my: cy + ys, ang: Math.PI / 2 - alpha },   // Bottom-Right
+          ];
+          arms6.forEach(({ mx, my, ang }) => {
+            const nx = Math.cos(ang), ny = Math.sin(ang);
+            const tx = -ny, ty = nx;
+            const mid = { x: mx, y: my };
+            const p0  = { x: mx - tx * (2 * d), y: my - ty * (2 * d) };
+            const p4  = { x: mx + tx * (2 * d), y: my + ty * (2 * d) };
+            const p8  = { x: p4.x - nx * armDepth, y: p4.y - ny * armDepth };
+            const p12 = { x: p0.x - nx * armDepth, y: p0.y - ny * armDepth };
+            sectors.push({ mid, nx, ny, tx, ty, p0, p4, p8, p12 });
+          });
+        } else {
+          for (let slot = 0; slot < NUM_PLAYERS; slot++) {
+            const ang = baseTheta0 + slot * sectorAng;
+            const mid = boardEllipse(ang, 0.822);
+            let nx = mid.x - cx, ny = mid.y - cy;
+            const nLen = Math.hypot(nx, ny) || 1;
+            nx /= nLen; ny /= nLen;
+            const tx = -ny, ty = nx;
+
+            const p0  = { x: mid.x - tx * (2 * d), y: mid.y - ty * (2 * d) };
+            const p4  = { x: mid.x + tx * (2 * d), y: mid.y + ty * (2 * d) };
+            const p8  = { x: p4.x  - nx * armDepth, y: p4.y  - ny * armDepth };
+            const p12 = { x: p0.x  - nx * armDepth, y: p0.y  - ny * armDepth };
+            sectors.push({ mid, nx, ny, tx, ty, p0, p4, p8, p12 });
+          }
+        }
+
+        function lerpPts(a, b, steps, includeEnd = false) {
+          const arr = [];
+          const end = includeEnd ? steps : steps - 1;
+          for (let i = 0; i <= end; i++) {
+            const t = i / steps;
+            arr.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+          }
+          return arr;
+        }
+
+        for (let p = 0; p < NUM_PLAYERS; p++) {
+          const visualSlot = (p - viewRot + NUM_PLAYERS) % NUM_PLAYERS;
+          const cur = sectors[visualSlot];
+          const nxt = sectors[(visualSlot + 1) % NUM_PLAYERS];
+
+          // 16 holes: 0..3 (outer), 4..7 (inward), 8..11 (inner bridge), 12..15 (outward to next Start)
+          trackCoords.push(...lerpPts(cur.p0, cur.p4, 4));
+          trackCoords.push(...lerpPts(cur.p4, cur.p8, 4));
+          trackCoords.push(...lerpPts(cur.p8, nxt.p12, 4));
+          trackCoords.push(...lerpPts(nxt.p12, nxt.p0, 4));
+
+          // 4 Kennel holes straight outside the outer row
+          const kOut = d * 1.95;
+          [-1.5, -0.5, 0.5, 1.5].forEach(k => {
+            kennelCoords[p].push({
+              x: cur.mid.x + cur.nx * kOut + cur.tx * (k * d * 1.08),
+              y: cur.mid.y + cur.ny * kOut + cur.ty * (k * d * 1.08),
+            });
           });
 
-          [-1.5, -0.5, 0.5, 1.5].forEach(k => {
-            kennelCoords[p].push(rotCW(k * 1.12 * d, 10.7 * d, visualSlot));
+          // 4 Home holes: entrance tucked near Start, then 3 straight inward along sector center
+          homeCoords[p].push({
+            x: cur.mid.x - cur.tx * (0.95 * d) - cur.nx * (1.05 * d),
+            y: cur.mid.y - cur.ty * (0.95 * d) - cur.ny * (1.05 * d),
           });
+          for (let h = 1; h <= 3; h++) {
+            homeCoords[p].push({
+              x: cur.mid.x - cur.nx * ((1.05 + h * 1.05) * d),
+              y: cur.mid.y - cur.ny * ((1.05 + h * 1.05) * d),
+            });
+          }
         }
       }
 
@@ -2520,21 +2671,45 @@
       }
 
       function drawBoardRingPath(cx, cy, rOuter, rInner) {
-        const k = rOuter * 0.88;
-        ctx.beginPath();
-        ctx.moveTo(cx - k * 0.72, cy - k * 0.72);
-        ctx.quadraticCurveTo(cx, cy - rOuter * 1.08, cx + k * 0.72, cy - k * 0.72);
-        ctx.quadraticCurveTo(cx + rOuter * 1.08, cy, cx + k * 0.72, cy + k * 0.72);
-        ctx.quadraticCurveTo(cx, cy + rOuter * 1.08, cx - k * 0.72, cy + k * 0.72);
-        ctx.quadraticCurveTo(cx - rOuter * 1.08, cy, cx - k * 0.72, cy - k * 0.72);
-        ctx.closePath();
+        if (NUM_PLAYERS === 4) {
+          const k = rOuter * 0.88;
+          ctx.beginPath();
+          ctx.moveTo(cx - k * 0.72, cy - k * 0.72);
+          ctx.quadraticCurveTo(cx, cy - rOuter * 1.08, cx + k * 0.72, cy - k * 0.72);
+          ctx.quadraticCurveTo(cx + rOuter * 1.08, cy, cx + k * 0.72, cy + k * 0.72);
+          ctx.quadraticCurveTo(cx, cy + rOuter * 1.08, cx - k * 0.72, cy + k * 0.72);
+          ctx.quadraticCurveTo(cx - rOuter * 1.08, cy, cx - k * 0.72, cy - k * 0.72);
+          ctx.closePath();
 
-        const ik = rInner * 0.82;
-        ctx.moveTo(cx - ik, cy - ik);
-        ctx.quadraticCurveTo(cx - rInner * 1.05, cy, cx - ik, cy + ik);
-        ctx.quadraticCurveTo(cx, cy + rInner * 1.05, cx + ik, cy + ik);
-        ctx.quadraticCurveTo(cx + rInner * 1.05, cy, cx + ik, cy - ik);
-        ctx.quadraticCurveTo(cx, cy - rInner * 1.05, cx - ik, cy - ik);
+          const ik = rInner * 0.82;
+          ctx.moveTo(cx - ik, cy - ik);
+          ctx.quadraticCurveTo(cx - rInner * 1.05, cy, cx - ik, cy + ik);
+          ctx.quadraticCurveTo(cx, cy + rInner * 1.05, cx + ik, cy + ik);
+          ctx.quadraticCurveTo(cx + rInner * 1.05, cy, cx + ik, cy - ik);
+          ctx.quadraticCurveTo(cx, cy - rInner * 1.05, cx - ik, cy - ik);
+          ctx.closePath();
+          return;
+        }
+        if (NUM_PLAYERS === 6) {
+          const rxOut = rOuter * 0.992;
+          const ryOut = rOuter * 0.766;
+          const rxIn = rOuter * 0.455;
+          const ryIn = rOuter * 0.351;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rxOut, ryOut, 0, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.moveTo(cx + rxIn, cy);
+          ctx.ellipse(cx, cy, rxIn, ryIn, 0, 0, Math.PI * 2, true);
+          ctx.closePath();
+          return;
+        }
+        // 8P smooth circular wooden ring with open center
+        const r8In = rOuter * 0.465;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.moveTo(cx + r8In, cy);
+        ctx.arc(cx, cy, r8In, 0, Math.PI * 2, true);
         ctx.closePath();
       }
 
@@ -2600,14 +2775,25 @@
         ctx.save();
         ctx.strokeStyle = 'rgba(59, 34, 13, 0.48)';
         ctx.lineWidth = 1.8;
-        for (let p = 0; p < 4; p++) {
-          const ang = Math.PI * 0.25 + p * (Math.PI / 2);
+        for (let p = 0; p < NUM_PLAYERS; p++) {
+          const base0 = NUM_PLAYERS === 6 ? (Math.PI * 2 / 3) : (Math.PI / 2);
+          const ang = NUM_PLAYERS === 4
+            ? Math.PI * 0.25 + p * (Math.PI / 2)
+            : base0 + (p + 0.5) * ((2 * Math.PI) / NUM_PLAYERS);
           const ux = Math.cos(ang);
           const uy = Math.sin(ang);
           const px = -uy;
           const py = ux;
-          const r1 = rInner * 1.08;
-          const r2 = rOuter * 0.91;
+          let r1 = rInner * 1.08;
+          let r2 = rOuter * 0.91;
+          if (NUM_PLAYERS === 6) {
+            const eScale = 1 / Math.hypot(ux / 0.992, uy / 0.766);
+            r1 = rOuter * 0.458 * eScale;
+            r2 = rOuter * 0.985 * eScale;
+          } else if (NUM_PLAYERS === 8) {
+            r1 = rOuter * 0.465;
+            r2 = rOuter * 0.985;
+          }
           const mid = (r1 + r2) * 0.52;
           const tabR = s * 0.024;
 
@@ -2679,10 +2865,10 @@
         });
         ctx.restore();
 
-        const holeR = s * 0.0138;
-        const marbleR = s * 0.0188;
+        const holeR = s * (NUM_PLAYERS === 4 ? 0.0138 : NUM_PLAYERS === 6 ? 0.0098 : 0.0080);
+        const marbleR = s * (NUM_PLAYERS === 4 ? 0.0188 : NUM_PLAYERS === 6 ? 0.0136 : 0.0110);
 
-        for (let p = 0; p < 4; p++) {
+        for (let p = 0; p < NUM_PLAYERS; p++) {
           const pInfo = PLAYERS[p];
           const kPts = kennelCoords[p];
           ctx.save();
@@ -2746,7 +2932,7 @@
           ctx.stroke();
         });
 
-        for (let p = 0; p < 4; p++) {
+        for (let p = 0; p < NUM_PLAYERS; p++) {
           homeCoords[p].forEach(pt => {
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, holeR, 0, Math.PI * 2);
@@ -3007,7 +3193,7 @@
       }
 
       const AVATAR_CHOICES = ['🐶', '🦊', '🐻', '🐼', '🦁', '🐸', '😎', '🐾'];
-      const PLAYER_AVATARS = ['🐶', '🦊', '🐻', '🐼'];
+      const PLAYER_AVATARS = ['🐶', '🦊', '🐻', '🐼', '🦁', '🐸', '😎', '🐾'];
 
       function pushTicker(msg) {
         if (!msg) return;
@@ -3028,31 +3214,55 @@
 
       function renderPlayerBadges() {
         const viewRot = (game.mode === 'online' && online.mySeat > 0) ? online.mySeat : 0;
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 8; i++) {
           const badge = document.getElementById(`playerBadge${i}`);
+          if (!badge) continue;
+          if (i >= NUM_PLAYERS || !PLAYERS[i]) {
+            badge.classList.add('hidden');
+            badge.style.left = '';
+            badge.style.top = '';
+            badge.style.transform = '';
+            continue;
+          }
           const av = document.getElementById(`pAvatar${i}`);
           const nm = document.getElementById(`pName${i}`);
           const cd = document.getElementById(`pCards${i}`);
-          if (!badge || !av || !nm || !cd) continue;
+          if (!av || !nm || !cd) continue;
 
           const p = PLAYERS[i];
-          const visualSlot = (i - viewRot + 4) % 4;
+          const visualSlot = (i - viewRot + NUM_PLAYERS) % NUM_PLAYERS;
           const active = game.phase !== 'menu' && game.phase !== 'game_over' && game.currentPlayer === i;
           av.style.backgroundColor = p.color;
           const seatAv = (game.mode === 'online' && online.seats[i] && online.seats[i].avatar)
             ? online.seats[i].avatar
-            : (i === 0 ? (prefs.myAvatar || '🐶') : PLAYER_AVATARS[i]);
+            : (i === 0 ? (prefs.myAvatar || '🐶') : PLAYER_AVATARS[i % PLAYER_AVATARS.length]);
           av.textContent = seatAv;
           nm.textContent = p.name;
           cd.textContent = `${(game.hands[i] || []).length}🃏`;
 
           const canNudge = game.mode === 'online' && active && !isOnlineAi(i) && i !== online.mySeat;
           const ptrCls = canNudge ? 'pointer-events-auto cursor-pointer hover:scale-105' : 'pointer-events-none';
-          const posCls = visualSlot === 1 ? 'top-1.5 left-2' : visualSlot === 2 ? 'top-1.5 right-2' : visualSlot === 0 ? 'bottom-1.5 left-2' : 'bottom-1.5 right-2';
           badge.title = canNudge ? 'Tap to gently nudge player' : '';
-          badge.className = active
-            ? `${ptrCls} absolute z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2c1c12]/95 border-2 border-amber-400 ring-2 ring-amber-400/50 shadow-lg transition-all ` + posCls
-            : `pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all ` + posCls;
+
+          if (NUM_PLAYERS === 4) {
+            badge.style.left = '';
+            badge.style.top = '';
+            badge.style.transform = '';
+            const posCls = visualSlot === 1 ? 'top-1.5 left-2' : visualSlot === 2 ? 'top-1.5 right-2' : visualSlot === 0 ? 'bottom-1.5 left-2' : 'bottom-1.5 right-2';
+            badge.className = active
+              ? `${ptrCls} absolute z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2c1c12]/95 border-2 border-amber-400 ring-2 ring-amber-400/50 shadow-lg transition-all ` + posCls
+              : `pointer-events-none absolute z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all ` + posCls;
+          } else {
+            const ang = Math.PI / 2 + visualSlot * ((2 * Math.PI) / NUM_PLAYERS);
+            const lx = Math.max(11, Math.min(89, 50 + 42 * Math.cos(ang)));
+            const ty = Math.max(6, Math.min(94, 50 + 44 * Math.sin(ang)));
+            badge.style.left = `${lx.toFixed(1)}%`;
+            badge.style.top = `${ty.toFixed(1)}%`;
+            badge.style.transform = 'translate(-50%, -50%)';
+            badge.className = active
+              ? `${ptrCls} absolute z-10 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2c1c12]/95 border-2 border-amber-400 ring-2 ring-amber-400/50 shadow-lg transition-all`
+              : `pointer-events-none absolute z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#1e130d]/90 border-2 border-[#130b07] shadow-md transition-all`;
+          }
         }
       }
 
@@ -3163,6 +3373,13 @@
 
       function syncSetupModalUI() {
         renderAvatarPicker();
+        const pc = prefs.playerCount || 4;
+        document.querySelectorAll('.pcount-opt').forEach(b => {
+          const active = Number(b.dataset.pcount) === pc;
+          b.className = active
+            ? 'pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950'
+            : 'pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100';
+        });
         document.querySelectorAll('.ai-opt').forEach(b => {
           const active = b.dataset.ai === (prefs.aiDifficulty || 'smart');
           b.className = active
@@ -3328,6 +3545,16 @@
         document.getElementById('newGameModal').classList.add('hidden');
       });
 
+      document.querySelectorAll('.pcount-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          prefs.playerCount = Number(btn.dataset.pcount) || 4;
+          savePrefs();
+          setPlayerCount(prefs.playerCount);
+          syncSetupModalUI();
+          updateMenuSummary();
+        });
+      });
+
       document.querySelectorAll('.mode-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           game.selectedModeInModal = btn.dataset.mode;
@@ -3377,7 +3604,7 @@
         initGame(game.selectedModeInModal, qs);
       });
 
-      [0, 1, 2, 3].forEach(seatIdx => {
+      [0, 1, 2, 3, 4, 5, 6, 7].forEach(seatIdx => {
         const badgeEl = document.getElementById(`playerBadge${seatIdx}`);
         if (!badgeEl) return;
         badgeEl.addEventListener('click', () => {
@@ -3433,10 +3660,10 @@
         return out;
       }
 
-      function normalizeSeats(raw) {
-        const arr = [null, null, null, null];
+      function normalizeSeats(raw, count = NUM_PLAYERS) {
+        const arr = Array(count).fill(null);
         if (!raw) return arr;
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < count; i++) {
           if (raw[i] && raw[i].name) arr[i] = raw[i];
         }
         return arr;
@@ -3474,10 +3701,14 @@
       function renderOnlineSeats() {
         const list = document.getElementById('onlineSeatList');
         list.innerHTML = '';
-        for (let i = 0; i < 4; i++) {
+        const numTeams = NUM_PLAYERS / 2;
+        const teamNames = ['Team A', 'Team B', 'Team C', 'Team D'];
+        const teamColors = ['text-emerald-300', 'text-sky-300', 'text-amber-300', 'text-rose-300'];
+        for (let i = 0; i < NUM_PLAYERS; i++) {
           const seat = online.seats[i];
-          const teamTag = (i === 0 || i === 2) ? 'Team A' : 'Team B';
-          const teamColor = (i === 0 || i === 2) ? 'text-emerald-300' : 'text-sky-300';
+          const tIdx = i % numTeams;
+          const teamTag = teamNames[tIdx];
+          const teamColor = teamColors[tIdx];
           const isSwapSelected = online.swapPickSeat === i;
           const row = document.createElement('div');
           row.className = `flex items-center justify-between px-3 py-2 rounded-xl border ${isSwapSelected ? 'bg-amber-500/20 border-amber-400' : 'bg-[#1e130d] border-[#170e09]'}`;
@@ -3542,6 +3773,7 @@
         online.version = (online.version || 0) + 1;
         const payload = {
           started: true,
+          playerCount: NUM_PLAYERS,
           version: online.version,
           eventTag: eventTag || 'update',
           seats: online.seats,
@@ -3565,11 +3797,13 @@
 
       function applyOnlineRoomData(data) {
         if (!data) return;
+        const roomCount = (data.playerCount === 6 || data.playerCount === 8) ? data.playerCount : 4;
+        if (roomCount !== NUM_PLAYERS) setPlayerCount(roomCount);
         if (data.seats) {
-          online.seats = normalizeSeats(data.seats);
+          online.seats = normalizeSeats(data.seats, roomCount);
           const myIdx = online.seats.findIndex(st => st && st.clientId === online.clientId);
           if (myIdx !== -1) online.mySeat = myIdx;
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < NUM_PLAYERS; i++) {
             PLAYERS[i].name = (online.seats[i] && online.seats[i].name) ? online.seats[i].name : `Bot ${i + 1}`;
           }
         }
@@ -3588,9 +3822,9 @@
           game.deck = st.deck || [];
           game.discard = st.discard || [];
           const rawHands = st.hands || {};
-          game.hands = [0, 1, 2, 3].map(i => Array.isArray(rawHands[i]) ? rawHands[i] : []);
+          game.hands = Array.from({ length: NUM_PLAYERS }, (_, i) => Array.isArray(rawHands[i]) ? rawHands[i] : []);
           const rawPass = st.passSelections || {};
-          game.passSelections = [0, 1, 2, 3].map(i => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
+          game.passSelections = Array.from({ length: NUM_PLAYERS }, (_, i) => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
           game.marbles = st.marbles || [];
           game.ticker = Array.isArray(st.ticker) ? st.ticker : [];
           renderTicker();
@@ -3632,7 +3866,7 @@
           triggerEmote(data.emote.seat, data.emote.text);
         }
         if (game.mode === 'online' && game.phase === 'pass_card' && data.passPicks) {
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < NUM_PLAYERS; i++) {
             const pick = data.passPicks[i];
             if (pick && typeof pick === 'object' && pick.round === game.roundIndex && typeof pick.idx === 'number') {
               game.passSelections[i] = pick.idx;
@@ -3660,9 +3894,28 @@
         online.active = false;
       }
 
+      function syncOnlinePcountUI() {
+        const pc = online.selectedPlayerCount || prefs.playerCount || 4;
+        document.querySelectorAll('.online-pcount-opt').forEach(b => {
+          const active = Number(b.dataset.opcount) === pc;
+          b.className = active
+            ? 'online-pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-stone-950'
+            : 'online-pcount-opt px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-700 text-amber-100';
+        });
+      }
+
+      document.querySelectorAll('.online-pcount-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          online.selectedPlayerCount = Number(btn.dataset.opcount) || 4;
+          syncOnlinePcountUI();
+        });
+      });
+
       document.getElementById('btnMenuOnline').addEventListener('click', () => {
         const nameInput = document.getElementById('inpOnlineName');
         if (nameInput && prefs.playerName && !nameInput.value) nameInput.value = prefs.playerName;
+        online.selectedPlayerCount = prefs.playerCount || 4;
+        syncOnlinePcountUI();
         showOnlineError('');
         document.getElementById('inpOnlineName').value = prefs.playerName || '';
         document.getElementById('inpFbUrl').value = prefs.firebaseDbUrl || '';
@@ -3704,6 +3957,8 @@
         prefs.firebaseDbUrl = dbUrl;
         savePrefs();
         showOnlineError('');
+        const pCount = online.selectedPlayerCount || prefs.playerCount || 4;
+        setPlayerCount(pCount);
         const code = makeRoomCode();
         online.active = true;
         online.roomCode = code;
@@ -3711,9 +3966,9 @@
         online.mySeat = 0;
         online.isHost = true;
         online.version = 1;
-        online.seats = [{ name, isAi: false, clientId: online.clientId }, null, null, null];
+        online.seats = [{ name, isAi: false, clientId: online.clientId, avatar: prefs.myAvatar || '🐶' }, ...Array(pCount - 1).fill(null)];
         try {
-          await fbRequest('PUT', `/rooms/${code}`, { started: false, version: 1, seats: online.seats });
+          await fbRequest('PUT', `/rooms/${code}`, { started: false, playerCount: pCount, version: 1, seats: online.seats });
           document.getElementById('displayRoomCode').textContent = code;
           document.getElementById('btnStartOnlineGame').classList.remove('hidden');
           document.getElementById('onlineStepLobby').classList.add('hidden');
@@ -3739,10 +3994,12 @@
         try {
           const data = await fbRequest('GET', `/rooms/${code}`);
           if (!data || !data.seats) { showOnlineError(`Room "${code}" was not found.`); return; }
-          const seats = normalizeSeats(data.seats);
+          const roomCount = (data.playerCount === 6 || data.playerCount === 8) ? data.playerCount : 4;
+          setPlayerCount(roomCount);
+          const seats = normalizeSeats(data.seats, roomCount);
           let seatIdx = seats.findIndex(s => !s);
-          if (seatIdx === -1) { showOnlineError('This room already has 4 players.'); return; }
-          seats[seatIdx] = { name, isAi: false, clientId: online.clientId };
+          if (seatIdx === -1) { showOnlineError(`This room already has ${roomCount} players.`); return; }
+          seats[seatIdx] = { name, isAi: false, clientId: online.clientId, avatar: prefs.myAvatar || '🐶' };
           await fbRequest('PATCH', `/rooms/${code}/seats`, { [seatIdx]: seats[seatIdx] });
           online.active = true;
           online.mySeat = seatIdx;
@@ -3789,7 +4046,7 @@
       });
 
       document.getElementById('btnStartOnlineGame').addEventListener('click', () => {
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < NUM_PLAYERS; i++) {
           if (!online.seats[i]) online.seats[i] = { name: `Bot ${i + 1}`, isAi: true };
           PLAYERS[i].name = online.seats[i].name;
         }
