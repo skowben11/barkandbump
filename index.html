@@ -260,6 +260,12 @@
       <button id="btnDitchCard" class="hidden cartoon-btn px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-rose-500 text-white">
         Discard Hand
       </button>
+      <button id="btnEnterHome" class="hidden cartoon-btn px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-stone-950">
+        Enter Home
+      </button>
+      <button id="btnPassHome" class="hidden cartoon-btn px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-stone-950">
+        Pass Home
+      </button>
     </div>
   </main>
 
@@ -1150,7 +1156,20 @@
         }
       }
 
-      function computeMoveWithHomeAdjust(marble, steps) {
+      function computeTrackPassDestination(marble, steps) {
+        if (marble.state !== 'track' || steps <= 0) return null;
+        for (let s = 1; s <= steps; s++) {
+          const stepPos = (marble.pos + s) % TRACK_LEN;
+          const occ = marbleAtTrack(stepPos);
+          if (occ && isProtectedStart(occ)) return null;
+        }
+        const newPos = (marble.pos + steps) % TRACK_LEN;
+        const rawSteps = marble.stepsMoved + steps;
+        const wrappedSteps = rawSteps > TRACK_LEN ? ((rawSteps - 1) % TRACK_LEN) + 1 : rawSteps;
+        return { state: 'track', pos: newPos, stepsMoved: wrappedSteps };
+      }
+
+      function computeMoveWithHomeAdjust(marble, steps, bypassHome = false) {
         if (marble.state === 'home') {
           if (steps <= 0) return null;
           const targetH = marble.pos + steps;
@@ -1160,15 +1179,26 @@
           }
           return { state: 'home', pos: targetH, stepsMoved: marble.stepsMoved + steps };
         }
+        if (bypassHome && steps > 0) return computeTrackPassDestination(marble, steps);
         return computeMoveDestination(marble, steps);
       }
 
       function canCompleteSplit7(marblesList, owner, remainingSteps, memo = new Set()) {
         if (remainingSteps === 0) return true;
-        const active = marblesList.filter(m => m.owner === owner && (m.state === 'track' || m.state === 'home'));
+        let effOwner = owner;
+        if (isTeamsMode()) {
+          const ownerAllHome = marblesList.filter(m => m.owner === owner && m.state === 'home').length === 4;
+          if (ownerAllHome) {
+            const partnerId = getPartnerId(owner);
+            const partnerAllHome = marblesList.filter(m => m.owner === partnerId && m.state === 'home').length === 4;
+            if (partnerAllHome) return true; // Team wins immediately!
+            effOwner = partnerId;
+          }
+        }
+        const active = marblesList.filter(m => m.owner === effOwner && (m.state === 'track' || m.state === 'home'));
         if (active.length === 0) return false;
 
-        const key = remainingSteps + '|' + marblesList
+        const key = remainingSteps + '|' + effOwner + '|' + marblesList
           .filter(m => m.state !== 'kennel')
           .map(m => `${m.id}:${m.state}:${m.pos}:${m.stepsMoved}`)
           .join(',');
@@ -1179,42 +1209,42 @@
         const isProt = (m) => m.state === 'track' && m.pos === PLAYERS[m.owner].startIdx && m.stepsMoved === 0;
 
         for (const m of active) {
-          let dest = null;
+          const candDests = [];
           if (m.state === 'home') {
             const targetH = m.pos + 1;
-            if (targetH < 4 && !homeAt(owner, targetH)) {
-              dest = { state: 'home', pos: targetH, stepsMoved: m.stepsMoved + 1 };
+            if (targetH < 4 && !homeAt(effOwner, targetH)) {
+              candDests.push({ state: 'home', pos: targetH, stepsMoved: m.stepsMoved + 1 });
             }
           } else if (m.state === 'track') {
             if (m.stepsMoved + 1 > TRACK_LEN && m.stepsMoved <= TRACK_LEN) {
-              if (!homeAt(owner, 0)) {
-                dest = { state: 'home', pos: 0, stepsMoved: TRACK_LEN + 1 };
-              } else {
-                const newPos = (m.pos + 1) % TRACK_LEN;
-                const occ = marbleAt(newPos);
-                if (!(occ && isProt(occ))) {
-                  dest = { state: 'track', pos: newPos, stepsMoved: 1 };
-                }
+              if (!homeAt(effOwner, 0)) {
+                candDests.push({ state: 'home', pos: 0, stepsMoved: TRACK_LEN + 1 });
+              }
+              const newPos = (m.pos + 1) % TRACK_LEN;
+              const occ = marbleAt(newPos);
+              if (!(occ && isProt(occ))) {
+                candDests.push({ state: 'track', pos: newPos, stepsMoved: 1 });
               }
             } else {
               const newPos = (m.pos + 1) % TRACK_LEN;
               const occ = marbleAt(newPos);
               if (!(occ && isProt(occ))) {
-                dest = { state: 'track', pos: newPos, stepsMoved: m.stepsMoved + 1 };
+                candDests.push({ state: 'track', pos: newPos, stepsMoved: m.stepsMoved + 1 });
               }
             }
           }
-          if (!dest) continue;
 
-          const nextList = marblesList.map(x => {
-            if (x.id === m.id) return { ...x, state: dest.state, pos: dest.pos, stepsMoved: dest.stepsMoved };
-            if (dest.state === 'track' && x.state === 'track' && x.pos === dest.pos) {
-              return { ...x, state: 'kennel', pos: x.kennelSlot, stepsMoved: 0 };
-            }
-            return x;
-          });
+          for (const dest of candDests) {
+            const nextList = marblesList.map(x => {
+              if (x.id === m.id) return { ...x, state: dest.state, pos: dest.pos, stepsMoved: dest.stepsMoved };
+              if (dest.state === 'track' && x.state === 'track' && x.pos === dest.pos) {
+                return { ...x, state: 'kennel', pos: x.kennelSlot, stepsMoved: 0 };
+              }
+              return x;
+            });
 
-          if (canCompleteSplit7(nextList, owner, remainingSteps - 1, memo)) return true;
+            if (canCompleteSplit7(nextList, effOwner, remainingSteps - 1, memo)) return true;
+          }
         }
 
         memo.add(key);
@@ -1805,13 +1835,13 @@
         });
       }
 
-      function buildStepWaypoints(marble, steps) {
+      function buildStepWaypoints(marble, steps, bypassHome = false) {
         const pts = [getMarbleXY(marble)];
         const temp = { ...marble };
         const dir = steps > 0 ? 1 : -1;
         const count = Math.abs(steps);
         for (let i = 0; i < count; i++) {
-          const next = computeMoveWithHomeAdjust(temp, dir);
+          const next = computeMoveWithHomeAdjust(temp, dir, bypassHome);
           if (!next) break;
           temp.state = next.state;
           temp.pos = next.pos;
@@ -1821,13 +1851,13 @@
         return { pts, finalState: temp };
       }
 
-      function executeStandardMove(playerId, cardIdx, marbleId, steps, forceSweep7 = false) {
+      function executeStandardMove(playerId, cardIdx, marbleId, steps, forceSweep7 = false, bypassHome = false) {
         const marble = game.marbles.find(m => m.id === marbleId);
-        const dest = computeMoveWithHomeAdjust(marble, steps);
+        const dest = computeMoveWithHomeAdjust(marble, steps, bypassHome);
         if (!dest) { game.isAnimating = false; advanceTurn(); return; }
 
         game.isAnimating = true;
-        const { pts } = buildStepWaypoints(marble, steps);
+        const { pts } = buildStepWaypoints(marble, steps, bypassHome);
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
         recordLastPlay(playerId, card, steps > 0 ? `+${steps}` : `${steps}`);
@@ -1840,7 +1870,7 @@
         if (isSweep7 && steps > 0) {
           const sim = { ...marble };
           for (let s = 1; s <= steps; s++) {
-            const next = computeMoveWithHomeAdjust(sim, 1);
+            const next = computeMoveWithHomeAdjust(sim, 1, bypassHome);
             if (!next) break;
             if (next.state === 'track') {
               const occ = marbleAtTrack(next.pos);
@@ -2073,16 +2103,21 @@
         const active = game.marbles.filter(m => m.owner === owner && (m.state === 'track' || m.state === 'home'));
         game.validTargets = active
           .filter(m => {
-            const dest = computeMoveWithHomeAdjust(m, 1);
-            if (!dest) return false;
-            const nextList = game.marbles.map(x => {
-              if (x.id === m.id) return { ...x, state: dest.state, pos: dest.pos, stepsMoved: dest.stepsMoved };
-              if (dest.state === 'track' && x.state === 'track' && x.pos === dest.pos) {
-                return { ...x, state: 'kennel', pos: x.kennelSlot, stepsMoved: 0 };
-              }
-              return x;
+            const candDests = [];
+            const dHome = computeMoveWithHomeAdjust(m, 1, false);
+            if (dHome) candDests.push(dHome);
+            const dPass = (m.state === 'track') ? computeMoveWithHomeAdjust(m, 1, true) : null;
+            if (dPass && (!dHome || dPass.state !== dHome.state || dPass.pos !== dHome.pos)) candDests.push(dPass);
+            return candDests.some(dest => {
+              const nextList = game.marbles.map(x => {
+                if (x.id === m.id) return { ...x, state: dest.state, pos: dest.pos, stepsMoved: dest.stepsMoved };
+                if (dest.state === 'track' && x.state === 'track' && x.pos === dest.pos) {
+                  return { ...x, state: 'kennel', pos: x.kennelSlot, stepsMoved: 0 };
+                }
+                return x;
+              });
+              return canCompleteSplit7(nextList, owner, remaining - 1);
             });
-            return canCompleteSplit7(nextList, owner, remaining - 1);
           })
           .map(m => ({ marbleId: m.id }));
       }
@@ -2093,8 +2128,22 @@
         if (game.phase === 'select_marble' && game.pendingMove?.type === 'move') {
           const match = game.validTargets.find(t => t.marbleId === marbleId);
           if (!match) return;
+          const marble = game.marbles.find(m => m.id === marbleId);
+          const steps = game.pendingMove.steps;
+          const homeDest = computeMoveWithHomeAdjust(marble, steps, false);
+          const passDest = (steps > 0 && marble.state === 'track') ? computeTrackPassDestination(marble, steps) : null;
+          if (homeDest && homeDest.state === 'home' && passDest) {
+            game.pendingHomeChoice = { kind: 'standard', marbleId, steps };
+            document.getElementById('btnEnterHome').classList.remove('hidden');
+            document.getElementById('btnPassHome').classList.remove('hidden');
+            document.getElementById('floatingActions').classList.remove('hidden');
+            setStatus('Enter Home or Pass Home around the track?');
+            playSound('tap');
+            return;
+          }
+          hideHomeChoiceBtns();
           document.getElementById('floatingActions').classList.add('hidden');
-          executeStandardMove(game.currentPlayer, game.selectedCardIdx, marbleId, game.pendingMove.steps);
+          executeStandardMove(game.currentPlayer, game.selectedCardIdx, marbleId, steps);
           return;
         }
 
@@ -2124,8 +2173,52 @@
           const match = game.validTargets.find(t => t.marbleId === marbleId);
           if (!match) return;
           const marble = game.marbles.find(m => m.id === marbleId);
-          const dest = computeMoveWithHomeAdjust(marble, 1);
+          const ownerNow = getControlledOwner(game.currentPlayer);
+          const remNow = game.pendingMove.remaining;
+          const homeDest = computeMoveWithHomeAdjust(marble, 1, false);
+          const passDest = (marble.state === 'track') ? computeTrackPassDestination(marble, 1) : null;
+          const canDo = (d) => {
+            if (!d) return false;
+            const nextList = game.marbles.map(x => {
+              if (x.id === marble.id) return { ...x, state: d.state, pos: d.pos, stepsMoved: d.stepsMoved };
+              if (d.state === 'track' && x.state === 'track' && x.pos === d.pos) {
+                return { ...x, state: 'kennel', pos: x.kennelSlot, stepsMoved: 0 };
+              }
+              return x;
+            });
+            return canCompleteSplit7(nextList, ownerNow, remNow - 1);
+          };
+          const homeOk = homeDest && homeDest.state === 'home' && canDo(homeDest);
+          const passOk = passDest && canDo(passDest);
+          if (homeOk && passOk) {
+            game.pendingHomeChoice = { kind: 'split7', marbleId };
+            document.getElementById('btnEnterHome').classList.remove('hidden');
+            document.getElementById('btnPassHome').classList.remove('hidden');
+            document.getElementById('floatingActions').classList.remove('hidden');
+            setStatus('Split 7: Enter Home or Pass Home?');
+            playSound('tap');
+            return;
+          }
+          const useBypass = !homeOk && passOk;
+          const dest = useBypass ? passDest : homeDest;
           if (!dest) return;
+          hideHomeChoiceBtns();
+          executeSingleSplit7Step(marble, dest);
+          return;
+        }
+        return;
+      }
+
+      function hideHomeChoiceBtns() {
+        game.pendingHomeChoice = null;
+        const e = document.getElementById('btnEnterHome');
+        const pBtn = document.getElementById('btnPassHome');
+        if (e) e.classList.add('hidden');
+        if (pBtn) pBtn.classList.add('hidden');
+      }
+
+      function executeSingleSplit7Step(marble, dest) {
+        {
 
           const fromPt = getMarbleXY(marble);
           const occ = dest.state === 'track' ? marbleAtTrack(dest.pos) : null;
@@ -2167,7 +2260,10 @@
             updateSplit7Targets();
             const owner = getControlledOwner(game.currentPlayer);
             const stillMovable = game.marbles.filter(m => m.owner === owner && (m.state === 'track' || (m.state === 'home' && m.pos < 3)));
-            if (stillMovable.length === 1 && game.validTargets.length === 1 && computeMoveWithHomeAdjust(stillMovable[0], game.pendingMove.remaining)) {
+            const singleM = stillMovable.length === 1 ? stillMovable[0] : null;
+            const singleCanChooseHome = singleM && singleM.state === 'track' && !marbleAtHome(owner, 0) &&
+              singleM.stepsMoved <= TRACK_LEN && singleM.stepsMoved + game.pendingMove.remaining > TRACK_LEN;
+            if (singleM && !singleCanChooseHome && game.validTargets.length === 1 && computeMoveWithHomeAdjust(singleM, game.pendingMove.remaining)) {
               const rem = game.pendingMove.remaining;
               document.getElementById('splitCounter').classList.add('hidden');
               document.getElementById('floatingActions').classList.add('hidden');
@@ -3691,8 +3787,37 @@
         renderAll();
       });
 
+      document.getElementById('btnEnterHome').addEventListener('click', () => {
+        const ch = game.pendingHomeChoice;
+        hideHomeChoiceBtns();
+        if (!ch) return;
+        document.getElementById('floatingActions').classList.add('hidden');
+        if (ch.kind === 'standard') {
+          executeStandardMove(game.currentPlayer, game.selectedCardIdx, ch.marbleId, ch.steps, false, false);
+        } else if (ch.kind === 'split7') {
+          const m = game.marbles.find(x => x.id === ch.marbleId);
+          const d = m ? computeMoveWithHomeAdjust(m, 1, false) : null;
+          if (m && d) executeSingleSplit7Step(m, d);
+        }
+      });
+
+      document.getElementById('btnPassHome').addEventListener('click', () => {
+        const ch = game.pendingHomeChoice;
+        hideHomeChoiceBtns();
+        if (!ch) return;
+        document.getElementById('floatingActions').classList.add('hidden');
+        if (ch.kind === 'standard') {
+          executeStandardMove(game.currentPlayer, game.selectedCardIdx, ch.marbleId, ch.steps, false, true);
+        } else if (ch.kind === 'split7') {
+          const m = game.marbles.find(x => x.id === ch.marbleId);
+          const d = m ? computeTrackPassDestination(m, 1) : null;
+          if (m && d) executeSingleSplit7Step(m, d);
+        }
+      });
+
       document.getElementById('btnCancelSelection').addEventListener('click', () => {
         if (game.phase === 'split_7' && game.pendingMove?.movedAny) return;
+        hideHomeChoiceBtns();
         document.getElementById('floatingActions').classList.add('hidden');
         document.getElementById('splitCounter').classList.add('hidden');
         game.phase = 'play';
