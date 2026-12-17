@@ -1445,11 +1445,14 @@
 
         // Help self first: never give away your only starter if you have no marbles on the track (even if one is in Home),
         // and if you still have marbles in Kennel, keep your only starter unless partner has 0 on track while you already have one out.
-        const canSpareStarter = !aiInKennel
-          ? starterIndices.length >= 1
-          : !aiOnTrack
-            ? starterIndices.length >= 2
-            : (starterIndices.length >= 2 || (!partnerInPlay && partnerInKennel && starterIndices.length >= 1));
+        const aiAllHome = !aiInKennel && !aiOnTrack;
+        const canSpareStarter = aiAllHome
+          ? true
+          : !aiInKennel
+            ? starterIndices.length >= 1
+            : !aiOnTrack
+              ? starterIndices.length >= 2
+              : (starterIndices.length >= 2 || (!partnerInPlay && partnerInKennel && starterIndices.length >= 1));
 
         // If partner has no marbles on track and needs a starter, send K or A if we can spare it
         if (!partnerInPlay && partnerInKennel && canSpareStarter) {
@@ -1465,10 +1468,22 @@
         );
         const partnerNearStart = partnerTrack.some(m => m.stepsMoved <= 3);
 
+        const partnerFinisherMatch = (c) => {
+          const valMap = { 'A': 1, '2': 2, '3': 3, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'Q': 12, 'K': 13 };
+          const step = valMap[c.rank];
+          if (!step) return false;
+          return partnerTrack.some(m => {
+            const minN = TRACK_LEN + 1 - m.stepsMoved;
+            const maxN = TRACK_LEN + 4 - m.stepsMoved;
+            return step >= minN && step <= maxN;
+          });
+        };
+
         hand.forEach((c, i) => {
           if (isStarter(c) && !canSpareStarter) return;
           let score = 0;
-          if (c.rank === '4' && partnerNearStart) score += 85;
+          if (c.rank !== 'JOKER' && partnerFinisherMatch(c)) score += 95;
+          else if (c.rank === '4' && partnerNearStart) score += 85;
           else if (c.rank === 'J' && oppThreat) score += 80;
           else if (c.rank === '7' && partnerTrack.length >= 2) score += 70;
           else if ((c.rank === 'K' || c.rank === 'A') && partnerInKennel && canSpareStarter) score += 75;
@@ -2291,6 +2306,54 @@
           return bonus;
         }
 
+        function partnerCrowdingPenalty(destPos) {
+          if (!isTeamsMode() || partnerId < 0) return 0;
+          const pStart = PLAYERS[partnerId].startIdx;
+          const pKennel = game.marbles.some(m => m.owner === partnerId && m.state === 'kennel');
+          if (pKennel && destPos === pStart) return -25;
+          if (pKennel && distBehind(destPos, pStart) > 0 && distBehind(destPos, pStart) <= 2) return -18;
+          // Also avoid parking just ahead of a partner's protected Start marble so they aren't forced to bump/stop
+          const pOnStart = game.marbles.some(m => m.owner === partnerId && m.state === 'track' && m.pos === pStart);
+          if (pOnStart && distBehind(pStart, destPos) > 0 && distBehind(pStart, destPos) <= 4) return -16;
+          return 0;
+        }
+
+        function homeApproachBonus(m, dest) {
+          if (dest.state !== 'track') return 0;
+          const rem = TRACK_LEN - dest.stepsMoved;
+          // Sweet spot: 4 to 10 spaces before Home entrance gives lots of safe finishing cards
+          if (rem >= 4 && rem <= 10) return 22;
+          // Dead zone: 1 to 3 spaces before Home entrance (hard to enter cleanly without small cards/7)
+          if (rem >= 1 && rem <= 3) return -12;
+          return 0;
+        }
+
+        const nearHomeOpps = game.marbles.filter(opp =>
+          isOpponent(opp.owner) && opp.state === 'track' && opp.stepsMoved >= TRACK_LEN - 15
+        );
+
+        function defenseChaseBonus(destPos) {
+          if (nearHomeOpps.length === 0) return 0;
+          let bonus = 0;
+          for (const opp of nearHomeOpps) {
+            const gap = distBehind(destPos, opp.pos);
+            if (gap === 0) bonus += 35; // Extra priority for bumping a near-Home opponent
+            else if (gap > 0 && gap <= 13) bonus = Math.max(bonus, 26); // Move into striking distance
+          }
+          return bonus;
+        }
+
+        function hasFollowUpFinishFrom(stepsMoved, excludeCardIdx) {
+          const minN = TRACK_LEN + 1 - stepsMoved;
+          const maxN = TRACK_LEN + 4 - stepsMoved;
+          if (minN > 13 || maxN < 1) return false;
+          return hand.some((c2, idx2) => {
+            if (idx2 === excludeCardIdx) return false;
+            if (c2.rank === '7' || c2.rank === 'JOKER') return minN <= 7;
+            return getCardOptions(aiId, c2).some(o2 => o2.type === 'move' && o2.steps >= minN && o2.steps <= maxN);
+          });
+        }
+
         function cardStepsToHomeFrom(stepsMoved) {
           const minNeeded = TRACK_LEN + 1 - stepsMoved;
           const maxNeeded = TRACK_LEN + 4 - stepsMoved;
@@ -2317,6 +2380,9 @@
               const startOcc = marbleAtTrack(startIdx);
               if (startOcc && isOpponent(startOcc.owner)) score += bumpBonus;
               if (oppApproachingStart) score += 40; // Bring out to block approaching opponent
+              if (card.rank === 'JOKER' && hand.some((c2, idx2) => idx2 !== cardIdx && (c2.rank === 'A' || c2.rank === 'K'))) {
+                score -= 18; // Prefer using A or K over spending a flexible Joker
+              }
               if (myTrack.length === 0) {
                 score += 25; // Need a marble on the track
               } else if (starterCount === 1 && hand.length >= 2 && !oppApproachingStart && !(startOcc && isOpponent(startOcc.owner))) {
@@ -2339,12 +2405,26 @@
                 if (myTeamHome >= 6 && m.state === 'track' && dest.state === 'track' && opt.steps > 0) {
                   score += Math.round(m.stepsMoved * 0.3); // Push lead marble to finish
                 }
-                score += dangerEscapeBonus(m, dest);
+                const moveDangerDelta = dangerEscapeBonus(m, dest);
+                score += moveDangerDelta;
                 if (isCardStarter && myTrack.length >= 1 && starterCount === 1 && hand.length >= 2 && dest.state !== 'home') {
                   score -= 18; // Prefer saving last starter card in case bumped
                 }
+                if (card.rank === 'JOKER' && dest.state !== 'home' && hand.length >= 2) {
+                  const destOcc = dest.state === 'track' ? marbleAtTrack(dest.pos) : null;
+                  const bumpsOpp = destOcc && isOpponent(destOcc.owner);
+                  if (!bumpsOpp && moveDangerDelta <= 0) {
+                    score -= 28;
+                    if (opt.steps > 0 && opt.steps <= 5) score -= 15; // Avoid burning Joker on tiny moves
+                  }
+                }
+                if (dest.state === 'track') {
+                  score += partnerCrowdingPenalty(dest.pos);
+                  if (opt.steps > 0) score += homeApproachBonus(m, dest);
+                  score += defenseChaseBonus(dest.pos);
+                }
 
-                // -4 Shortcut logic
+                // -4 Shortcut & smart forced-backup logic
                 if (opt.steps === -4 && m.state === 'track') {
                   if (m.stepsMoved <= 6) {
                     const hasFollowUp = hand.some((c2, idx2) => {
@@ -2358,8 +2438,15 @@
                     else if (myTrack.length >= 2) score += 85;
                     else score -= 35;
                   } else {
-                    score -= 20;
+                    // Forced backup: prefer backing up a trailing/safer marble over a frontrunner
+                    score -= 20 + Math.round(m.stepsMoved * 0.25);
+                    if (dest.state === 'track' && !isPosInDanger(dest.pos)) score += 12;
                   }
+                }
+
+                // Card-save lookahead: reward leaving a follow-up card that finishes Home from the new spot
+                if (hand.length >= 2 && dest.state === 'track' && dest.stepsMoved >= TRACK_LEN - 13 && dest.stepsMoved <= TRACK_LEN) {
+                  if (hasFollowUpFinishFrom(dest.stepsMoved, cardIdx)) score += 32;
                 }
 
                 score += startExitBonus(m, otherStarters);
@@ -2390,6 +2477,7 @@
                 score += dangerDelta;
                 score += startExitBonus(m, otherStarters);
 
+                let sweepCount = 0;
                 const sim = { ...m };
                 for (let s = 1; s <= 7; s++) {
                   const nxt = computeMoveWithHomeAdjust(sim, 1);
@@ -2399,10 +2487,15 @@
                     if (occ && occ.id !== m.id) {
                       if (occ.owner === owner) score -= 300;
                       else if (isPartner(occ.owner)) score -= 350;
-                      else { score += bumpBonus; bumpedOpp = true; }
+                      else { score += bumpBonus; bumpedOpp = true; sweepCount++; }
                     }
                   }
                   sim.state = nxt.state; sim.pos = nxt.pos; sim.stepsMoved = nxt.stepsMoved;
+                }
+                if (sweepCount >= 2) score += 55 * (sweepCount - 1); // Big bonus for multi-opponent 7 sweep
+                if (dest.state === 'track') {
+                  score += partnerCrowdingPenalty(dest.pos);
+                  score += homeApproachBonus(m, dest);
                 }
                 const setsUpHome = dest.state === 'track' && dest.stepsMoved >= TRACK_LEN - 8;
                 if (hand.length >= 2 && !enteredHome && !bumpedOpp && dangerDelta <= 0 && !setsUpHome) {
@@ -2427,8 +2520,11 @@
                       if (m1.state === 'track' && d1.state === 'home') score += 185;
                       else if (m1.state === 'home' && d1.state === 'home') score += (m1.pos === 0 ? 65 : 45) + d1.pos * 6;
                       else if (m1.state === 'track' && d1.state === 'track' && (m1.stepsMoved + k > TRACK_LEN)) score -= 180;
+                      score += dangerEscapeBonus(m1, d1);
                       score += startExitBonus(m1, otherStarters);
+                      if (d1.state === 'track') score += partnerCrowdingPenalty(d1.pos);
 
+                      let splitSweeps = 0;
                       const sim1 = { ...m1 };
                       let bad1 = false;
                       for (let s = 1; s <= k; s++) {
@@ -2439,12 +2535,13 @@
                           if (occ && occ.id !== m1.id) {
                             if (occ.owner === owner) score -= 300;
                             else if (isPartner(occ.owner)) score -= 350;
-                            else score += bumpBonus;
+                            else { score += bumpBonus; splitSweeps++; }
                           }
                         }
                         sim1.state = nxt.state; sim1.pos = nxt.pos; sim1.stepsMoved = nxt.stepsMoved;
                       }
                       if (bad1) continue;
+                      if (d1.state === 'track') score += homeApproachBonus(m1, d1);
 
                       m1.state = d1.state; m1.pos = d1.pos; m1.stepsMoved = d1.stepsMoved;
                       const d2 = computeMoveWithHomeAdjust(m2, 7 - k);
@@ -2452,7 +2549,12 @@
                         if (m2.state === 'track' && d2.state === 'home') score += 185;
                         else if (m2.state === 'home' && d2.state === 'home') score += (m2.pos === 0 ? 65 : 45) + d2.pos * 6;
                         else if (m2.state === 'track' && d2.state === 'track' && (m2.stepsMoved + (7 - k) > TRACK_LEN)) score -= 180;
+                        score += dangerEscapeBonus(m2, d2);
                         score += startExitBonus(m2, otherStarters);
+                        if (d2.state === 'track') {
+                          score += partnerCrowdingPenalty(d2.pos);
+                          score += homeApproachBonus(m2, d2);
+                        }
 
                         const sim2 = { ...m2 };
                         for (let s = 1; s <= 7 - k; s++) {
@@ -2463,11 +2565,12 @@
                             if (occ && occ.id !== m2.id) {
                               if (occ.owner === owner) score -= 300;
                               else if (isPartner(occ.owner)) score -= 350;
-                              else score += bumpBonus;
+                              else { score += bumpBonus; splitSweeps++; }
                             }
                           }
                           sim2.state = nxt.state; sim2.pos = nxt.pos; sim2.stepsMoved = nxt.stepsMoved;
                         }
+                        if (splitSweeps >= 2) score += 55 * (splitSweeps - 1);
                         if (score > bestScore) {
                           bestScore = score;
                           bestAction = {
@@ -2491,18 +2594,26 @@
                 others.forEach(other => {
                   let score = -9999;
                   if (isOpponent(other.owner)) {
+                    const myNewSteps = (other.pos - PLAYERS[owner].startIdx + TRACK_LEN) % TRACK_LEN;
                     const gain = other.stepsMoved - myM.stepsMoved;
+                    const setsUpFinish = hasFollowUpFinishFrom(myNewSteps, cardIdx);
                     score = gain + 10;
+                    if (isPosInDanger(myM.pos) && !isProtectedStart(myM)) score += 28; // Rescue endangered marble
+                    if (isPosInDanger(other.pos) && !setsUpFinish) score -= 22; // Avoid landing in danger
+                    if (setsUpFinish) score += 60; // Follow-up Home finish in hand
                     if (other.stepsMoved >= TRACK_LEN - 16 || (oppNearingWin && other.stepsMoved >= TRACK_LEN - 28)) score += 75;
-                    if (gain < 15 && other.stepsMoved < TRACK_LEN - 19 && !oppNearingWin) score -= 40; // Hold Jack for better spot
+                    if (gain < 15 && other.stepsMoved < TRACK_LEN - 19 && !oppNearingWin && !setsUpFinish) score -= 40; // Hold Jack for better spot
                   } else if (isPartner(other.owner)) {
                     const partnerNewSteps = (myM.pos - PLAYERS[other.owner].startIdx + TRACK_LEN) % TRACK_LEN;
                     const myNewSteps = (other.pos - PLAYERS[owner].startIdx + TRACK_LEN) % TRACK_LEN;
                     const teamGain = (myNewSteps - myM.stepsMoved) + (partnerNewSteps - other.stepsMoved);
+                    const setsUpFinish = hasFollowUpFinishFrom(myNewSteps, cardIdx);
                     if ((myNewSteps > myM.stepsMoved && partnerNewSteps > other.stepsMoved) ||
-                        ((partnerNewSteps >= TRACK_LEN - 9 || myNewSteps >= TRACK_LEN - 9) && teamGain >= 15)) {
+                        ((partnerNewSteps >= TRACK_LEN - 9 || myNewSteps >= TRACK_LEN - 9) && teamGain >= 15) ||
+                        (setsUpFinish && teamGain >= 10)) {
                       score = teamGain + 65;
                       if (partnerNewSteps >= TRACK_LEN - 8 || myNewSteps >= TRACK_LEN - 8) score += 25;
+                      if (setsUpFinish) score += 50;
                     }
                   }
                   if (score > bestScore) {
@@ -2517,8 +2628,10 @@
 
         if (prefs.aiDifficulty === 'casual' && scoredActions.length > 1) {
           scoredActions.sort((a, b) => b.score - a.score);
-          const pool = scoredActions.slice(0, Math.min(3, scoredActions.length));
-          if (Math.random() < 0.4) {
+          const topScore = scoredActions[0].score;
+          // Only pick among reasonably competitive moves (never skip a huge finish/bump or overshoot Home)
+          const pool = scoredActions.filter((entry, idx) => idx < 3 && entry.score >= topScore - 45 && entry.score > -100);
+          if (pool.length > 1 && Math.random() < 0.35) {
             bestAction = pool[Math.floor(Math.random() * pool.length)].action;
           }
         }
