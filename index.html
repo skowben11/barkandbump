@@ -2326,7 +2326,7 @@
                 let enteredHome = false;
                 let bumpedOpp = false;
                 if (m.state === 'track' && dest.state === 'home') { score += 185; enteredHome = true; }
-                else if (m.state === 'home' && dest.state === 'home') { score += (m.pos === 0 ? 65 : 45); }
+                else if (m.state === 'home' && dest.state === 'home') { score += (m.pos === 0 ? 65 : 45) + dest.pos * 6; }
                 else if (m.state === 'track' && dest.state === 'track' && (m.stepsMoved + 7 > TRACK_LEN)) { score -= 180; }
                 const dangerDelta = dangerEscapeBonus(m, dest);
                 score += dangerDelta;
@@ -2367,7 +2367,7 @@
                       const orig1 = { state: m1.state, pos: m1.pos, stepsMoved: m1.stepsMoved };
                       let score = 15;
                       if (m1.state === 'track' && d1.state === 'home') score += 185;
-                      else if (m1.state === 'home' && d1.state === 'home') score += (m1.pos === 0 ? 65 : 45);
+                      else if (m1.state === 'home' && d1.state === 'home') score += (m1.pos === 0 ? 65 : 45) + d1.pos * 6;
                       else if (m1.state === 'track' && d1.state === 'track' && (m1.stepsMoved + k > TRACK_LEN)) score -= 180;
                       score += startExitBonus(m1, otherStarters);
 
@@ -2392,7 +2392,7 @@
                       const d2 = computeMoveWithHomeAdjust(m2, 7 - k);
                       if (d2) {
                         if (m2.state === 'track' && d2.state === 'home') score += 185;
-                        else if (m2.state === 'home' && d2.state === 'home') score += (m2.pos === 0 ? 65 : 45);
+                        else if (m2.state === 'home' && d2.state === 'home') score += (m2.pos === 0 ? 65 : 45) + d2.pos * 6;
                         else if (m2.state === 'track' && d2.state === 'track' && (m2.stepsMoved + (7 - k) > TRACK_LEN)) score -= 180;
                         score += startExitBonus(m2, otherStarters);
 
