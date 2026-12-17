@@ -268,11 +268,14 @@
     <div class="max-w-xl mx-auto">
       <div class="flex items-center justify-between mb-1 px-1">
         <span id="handLabel" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200/75">Your Hand</span>
-        <div id="reactionBar" class="flex items-center gap-1">
-          <button data-emote="🐶 Woof!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">🐶</button>
-          <button data-emote="💥 Bumped!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">💥</button>
-          <button data-emote="👏 Nice!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">👏</button>
-          <button data-emote="😅 Sorry!" class="emote-btn px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[10px] font-bold text-amber-100">😅</button>
+        <div id="reactionBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[60%] px-1">
+          <button data-emote="🐶 Woof!" title="Woof!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">🐶</button>
+          <button data-emote="💥 Bumped!" title="Bumped!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">💥</button>
+          <button data-emote="👏 Nice!" title="Nice!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">👏</button>
+          <button data-emote="😅 Sorry!" title="Sorry!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">😅</button>
+          <button data-emote="😤 No way!" title="No way!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">😤</button>
+          <button data-emote="😭 Ouch!" title="Ouch!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">😭</button>
+          <button data-emote="😡 Ugh!" title="Ugh!" class="emote-btn shrink-0 px-1.5 py-0.5 rounded-full bg-stone-800/90 hover:bg-amber-400/20 border border-stone-700 text-[11px] font-bold text-amber-100">😡</button>
         </div>
         <span id="handHint" class="text-[11px] text-amber-400 font-bold">Tap a card</span>
       </div>
@@ -1015,6 +1018,7 @@
         pollTimer: null,
         version: 0,
         lastAnimatedVersion: 0,
+        pushInFlight: false,
       };
 
       function isTeamsMode() {
@@ -1328,6 +1332,8 @@
       }
 
       function startRound() {
+        if (game.aiTimer) { clearTimeout(game.aiTimer); game.aiTimer = null; }
+        game.isAnimating = false;
         const dealCount = DEAL_CYCLE[game.roundIndex % DEAL_CYCLE.length];
         game.dealer = (game.dealer + 1) % NUM_PLAYERS;
         game.currentPlayer = (game.dealer + 1) % NUM_PLAYERS;
@@ -1439,14 +1445,18 @@
       }
 
       function completeCardPassing() {
+        if (game.phase !== 'pass_card') return;
+        if (game.aiTimer) { clearTimeout(game.aiTimer); game.aiTimer = null; }
         const passed = Array(NUM_PLAYERS).fill(null);
         for (let p = 0; p < NUM_PLAYERS; p++) {
-          const idx = game.passSelections[p] ?? 0;
+          if (!game.hands[p] || game.hands[p].length === 0) continue;
+          const rawIdx = game.passSelections[p] ?? 0;
+          const idx = Math.max(0, Math.min(game.hands[p].length - 1, rawIdx));
           passed[p] = game.hands[p].splice(idx, 1)[0];
         }
         for (let p = 0; p < NUM_PLAYERS; p++) {
           const partner = getPartnerId(p);
-          if (passed[p]) game.hands[partner].push(passed[p]);
+          if (passed[p] && game.hands[partner]) game.hands[partner].push(passed[p]);
         }
         game.phase = 'play';
         game.currentPlayer = (game.dealer + 1) % NUM_PLAYERS;
@@ -2173,8 +2183,9 @@
       }
 
       function executeAiTurn(aiId) {
-        if (game.phase === 'menu' || game.phase === 'game_over') return;
+        if (game.phase !== 'ai_thinking' || game.currentPlayer !== aiId) return;
         const hand = game.hands[aiId];
+        if (!hand || hand.length === 0) { advanceTurn(); return; }
         const owner = getControlledOwner(aiId);
         const myMarbles = game.marbles.filter(m => m.owner === owner && (m.state === 'track' || m.state === 'home'));
         const myTrack = myMarbles.filter(m => m.state === 'track');
@@ -2469,7 +2480,9 @@
           const dumped = game.hands[aiId].splice(0);
           game.discard.push(...dumped);
           playSound('tap');
-          showPlayedCardPopup(aiId, dumped[0], `Discard All (${dumped.length})`, () => advanceTurn());
+          showPlayedCardPopup(aiId, dumped[0], `Discard All (${dumped.length})`, () => {
+          if (game.phase === 'ai_thinking' && game.currentPlayer === aiId) advanceTurn();
+        });
           return;
         }
 
@@ -3779,7 +3792,8 @@
 
       async function pushOnlineState(eventTag) {
         if (game.mode !== 'online' || !online.roomCode || !online.dbUrl) return;
-        online.version = (online.version || 0) + 1;
+        online.version = Math.max(Date.now(), (online.version || 0) + 1);
+        online.pushInFlight = true;
         const payload = {
           started: true,
           playerCount: NUM_PLAYERS,
@@ -3802,6 +3816,9 @@
         try {
           await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
         } catch (e) {}
+        finally {
+          online.pushInFlight = false;
+        }
       }
 
       function applyOnlineRoomData(data) {
@@ -3819,7 +3836,8 @@
         if (!document.getElementById('onlineStepRoom').classList.contains('hidden')) {
           renderOnlineSeats();
         }
-        if (data.started && data.state && data.version !== online.version) {
+        if (data.started && data.state && !online.pushInFlight && data.version > online.version) {
+          if (game.aiTimer) { clearTimeout(game.aiTimer); game.aiTimer = null; }
           const prevPhase = game.phase;
           const prevPlayer = game.currentPlayer;
           const prevMarbles = (game.marbles || []).map(m => ({ ...m }));
@@ -3880,7 +3898,7 @@
           online.lastEmoteTs = data.emote.ts;
           triggerEmote(data.emote.seat, data.emote.text);
         }
-        if (game.mode === 'online' && game.phase === 'pass_card' && data.passPicks) {
+        if (game.mode === 'online' && game.phase === 'pass_card' && !online.pushInFlight && data.passPicks) {
           for (let i = 0; i < NUM_PLAYERS; i++) {
             const pick = data.passPicks[i];
             if (pick && typeof pick === 'object' && pick.round === game.roundIndex && typeof pick.idx === 'number') {
@@ -3971,9 +3989,10 @@
         if (online.pollTimer) clearInterval(online.pollTimer);
         online.pollTimer = setInterval(async () => {
           if (!online.active || !online.roomCode || !online.dbUrl) return;
+          if (online.pushInFlight) return;
           try {
             const data = await fbRequest('GET', `/rooms/${online.roomCode}`);
-            applyOnlineRoomData(data);
+            if (!online.pushInFlight) applyOnlineRoomData(data);
           } catch (e) {}
         }, 1300);
       }
