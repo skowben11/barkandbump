@@ -1354,6 +1354,7 @@
         game.deck = createDeck();
         game.discard = [];
         game.lastPlay = null;
+        game.grudges = {};
         hidePlayedCardPopup();
         game.hands = Array.from({ length: NUM_PLAYERS }, () => []);
         game.passSelections = Array(NUM_PLAYERS).fill(null);
@@ -1517,7 +1518,8 @@
           let score = 0;
           if (c.rank !== 'JOKER' && partnerFinisherMatch(c)) score += 95;
           else if (c.rank === '4' && partnerNearStart) score += 85;
-          else if (c.rank === 'J' && oppThreat) score += 80;
+          else if (c.rank === 'J' && oppThreat) score += aiAllHome ? 105 : 80;
+          else if (c.rank === '7' && aiAllHome && partnerTrack.length >= 2) score += 90;
           else if (c.rank === '7' && partnerTrack.length >= 2) score += 70;
           else if ((c.rank === 'K' || c.rank === 'A') && partnerInKennel && canSpareStarter) score += 75;
           else if (c.rank === 'Q' || c.rank === '10' || c.rank === '9') score += partnerInPlay ? 45 : 15;
@@ -1767,6 +1769,16 @@
         `;
       }
 
+      function sendBotEmote(seatId, emoteText) {
+        if (seatId === undefined || seatId === null || seatId < 0 || seatId >= NUM_PLAYERS) return;
+        triggerEmote(seatId, emoteText);
+        if (game.mode === 'online' && online.roomCode && online.isHost) {
+          const payload = { seat: seatId, text: emoteText, ts: Date.now() };
+          online.lastEmoteTs = payload.ts;
+          fbRequest('PUT', `/rooms/${online.roomCode}/emote`, payload).catch(() => {});
+        }
+      }
+
       function triggerEmote(seat, emoteText) {
         const badge = document.getElementById(`playerBadge${seat}`);
         if (!badge) return;
@@ -1785,6 +1797,31 @@
       function sendToKennelAnimated(marble, fromPt, playerId) {
         if (game.matchStats && game.matchStats.bumps[playerId] !== undefined) {
           game.matchStats.bumps[playerId]++;
+        }
+        if (marble && playerId !== undefined && marble.owner !== playerId) {
+          if (!game.grudges) game.grudges = {};
+          const victimTeam = PLAYERS[marble.owner]?.team;
+          const bumpKey = isTeamsMode() ? `t${victimTeam}` : `p${marble.owner}`;
+          if (!game.grudges[bumpKey]) game.grudges[bumpKey] = {};
+          game.grudges[bumpKey][playerId] = (game.grudges[bumpKey][playerId] || 0) + 1;
+
+          const attackerTeam = PLAYERS[playerId]?.team;
+          const attackerKey = isTeamsMode() ? `t${attackerTeam}` : `p${playerId}`;
+          const wasGrudge = game.grudges[attackerKey] && (game.grudges[attackerKey][marble.owner] || 0) > 0;
+          const isBotAttacker = game.mode === 'online' ? isOnlineAi(playerId) : !isHuman(playerId);
+          const isBotVictim = game.mode === 'online' ? isOnlineAi(marble.owner) : !isHuman(marble.owner);
+          if (isBotAttacker) {
+            if (wasGrudge) {
+              sendBotEmote(playerId, '🏠 You go home now!');
+            } else if (Math.random() < 0.45) {
+              sendBotEmote(playerId, Math.random() < 0.6 ? '💥 Bumped!' : '🐶 Woof!');
+            }
+          }
+          if (isBotVictim && Math.random() < 0.45) {
+            setTimeout(() => {
+              sendBotEmote(marble.owner, Math.random() < 0.5 ? '😭 Ouch!' : '😡 Ugh!');
+            }, 350);
+          }
         }
         if (playerId === 0) {
           stats.bumps++;
@@ -1891,6 +1928,10 @@
         markLastMoved(marble.id);
         if (!wasHome && dest.state === 'home') {
           if (game.matchStats) game.matchStats.homes[marble.owner]++;
+          const isBotHome = game.mode === 'online' ? isOnlineAi(marble.owner) : !isHuman(marble.owner);
+          if (isBotHome && Math.random() < 0.4) {
+            sendBotEmote(marble.owner, Math.random() < 0.5 ? '👏 Nice!' : '🐶 Woof!');
+          }
           if (marble.owner === 0) { stats.marblesHome++; saveStats(); }
         }
 
@@ -2375,7 +2416,20 @@
         const myTeamHome = game.marbles.filter(m =>
           (m.owner === owner || isPartner(m.owner)) && m.state === 'home'
         ).length;
-        const bumpBonus = oppNearingWin ? 135 : 95;
+        const maxOppTeamHome = Math.max(0, ...PLAYERS.map((pl, idx) => {
+          if (!isOpponent(idx)) return 0;
+          return game.marbles.filter(m =>
+            (isTeamsMode() ? PLAYERS[m.owner].team === pl.team : m.owner === idx) && m.state === 'home'
+          ).length;
+        }));
+        const oppBigLead = (maxOppTeamHome - myTeamHome) >= 2 && maxOppTeamHome >= 4;
+        const bumpBonus = oppNearingWin ? 145 : (oppBigLead ? 130 : 95);
+        const myGrudgeKey = isTeamsMode() ? `t${PLAYERS[owner].team}` : `p${owner}`;
+        const grudgeMap = (game.grudges && game.grudges[myGrudgeKey]) || {};
+        const revengeBonusFor = (oppOwner) => {
+          const hits = grudgeMap[oppOwner] || 0;
+          return hits >= 2 ? 40 : (hits === 1 ? 18 : 0);
+        };
 
         function isPosInDanger(pos) {
           return game.marbles.some(opp =>
@@ -2535,8 +2589,9 @@
                 } else if (m.state === 'track' && dest.state === 'track' && opt.steps > 0 && (m.stepsMoved + opt.steps > TRACK_LEN)) {
                   score -= 180; // Only overshoot Home if absolutely forced
                 }
-                if (myTeamHome >= 6 && m.state === 'track' && dest.state === 'track' && opt.steps > 0) {
-                  score += Math.round(m.stepsMoved * 0.3); // Push lead marble to finish
+                if (m.state === 'track' && dest.state === 'track' && opt.steps > 0) {
+                  const progBonus = myTeamHome >= 6 ? 0.3 : 0.08;
+                  score += Math.round(m.stepsMoved * progBonus); // Gently favor pushing lead marble closer to Home
                 }
                 const moveDangerDelta = dangerEscapeBonus(m, dest);
                 score += moveDangerDelta;
@@ -2567,9 +2622,9 @@
                       if (c2.rank === '7' || c2.rank === 'JOKER') return minN <= 7;
                       return getCardOptions(aiId, c2).some(o2 => o2.type === 'move' && o2.steps >= minN && o2.steps <= maxN);
                     });
-                    if (hasFollowUp) score += 145;
-                    else if (myTrack.length >= 2) score += 85;
-                    else score -= 35;
+                    if (hasFollowUp) score += 155;
+                    else if (myTrack.length >= 2) score += 105;
+                    else score -= 30;
                   } else {
                     // Forced backup: prefer backing up a trailing/safer marble over a frontrunner
                     score -= 20 + Math.round(m.stepsMoved * 0.25);
@@ -2589,7 +2644,7 @@
                   if (occ && occ.id !== m.id) {
                     if (occ.owner === owner) score -= 300;
                     else if (isPartner(occ.owner)) score -= 320;
-                    else score += bumpBonus;
+                    else score += bumpBonus + revengeBonusFor(occ.owner);
                   }
                 }
                 scoredActions.push({ score, action: { cardIdx, opt, marbleId: m.id, card } });
@@ -2631,11 +2686,52 @@
                   score += homeApproachBonus(m, dest);
                 }
                 const setsUpHome = dest.state === 'track' && dest.stepsMoved >= TRACK_LEN - 8;
+                if (card.rank === 'JOKER' && hand.some((c2, idx2) => idx2 !== cardIdx && c2.rank === '7')) {
+                  score -= 18; // Prefer playing real 7 over burning Joker as 7
+                }
                 if (hand.length >= 2 && !enteredHome && !bumpedOpp && dangerDelta <= 0 && !setsUpHome) {
                   score -= 12; // Softly prefer saving 7 for finishing or bumping
                 }
                 if (score > bestScore) { bestScore = score; bestAction = { cardIdx, opt: { type: 'move', steps: 7 }, marbleId: m.id, card }; }
               });
+
+              // Evaluate partner-carryover Split 7 (finish own 4th marble Home, spend rest on partner!)
+              const jokerSplitPen = (card.rank === 'JOKER' && hand.some((c2, idx2) => idx2 !== cardIdx && c2.rank === '7')) ? -18 : 0;
+              const ownHomeCount = game.marbles.filter(x => x.owner === owner && x.state === 'home').length;
+              if (isTeamsMode() && partnerId >= 0 && ownHomeCount === 3 && myMarbles.length >= 1) {
+                const partnerMarbles = game.marbles.filter(x => x.owner === partnerId && (x.state === 'track' || x.state === 'home'));
+                const lastMine = myMarbles.find(x => x.state === 'track');
+                if (lastMine && partnerMarbles.length > 0) {
+                  for (let k = 1; k <= 6; k++) {
+                    const d1 = computeMoveWithHomeAdjust(lastMine, k);
+                    if (!d1 || d1.state !== 'home') continue;
+                    const orig1 = { state: lastMine.state, pos: lastMine.pos, stepsMoved: lastMine.stepsMoved };
+                    lastMine.state = d1.state; lastMine.pos = d1.pos; lastMine.stepsMoved = d1.stepsMoved;
+                    partnerMarbles.forEach(pm => {
+                      const d2 = computeMoveWithHomeAdjust(pm, 7 - k);
+                      if (!d2) return;
+                      let score = 215 + jokerSplitPen; // Huge priority: finish self into Home + help partner!
+                      if (pm.state === 'track' && d2.state === 'home') score += 185;
+                      else if (pm.state === 'home' && d2.state === 'home') score += (pm.pos === 0 ? 65 : 45) + d2.pos * 6;
+                      else if (pm.state === 'track' && d2.state === 'track') {
+                        score += Math.round((7 - k) * 2) + dangerEscapeBonus(pm, d2) + homeApproachBonus(pm, d2);
+                        const occ = marbleAtTrack(d2.pos);
+                        if (occ && isOpponent(occ.owner)) score += bumpBonus;
+                        else if (occ && (occ.owner === owner || isPartner(occ.owner))) score -= 320;
+                      }
+                      if (score > bestScore) {
+                        bestScore = score;
+                        bestAction = {
+                          cardIdx,
+                          opt: { type: 'split7_ai', parts: [{ marbleId: lastMine.id, steps: k }, { marbleId: pm.id, steps: 7 - k }] },
+                          card
+                        };
+                      }
+                    });
+                    lastMine.state = orig1.state; lastMine.pos = orig1.pos; lastMine.stepsMoved = orig1.stepsMoved;
+                  }
+                }
+              }
 
               // Evaluate 2-marble splits (k + (7 - k))
               if (myMarbles.length >= 2) {
@@ -2742,12 +2838,15 @@
                     const teamGain = (myNewSteps - myM.stepsMoved) + (partnerNewSteps - other.stepsMoved);
                     const setsUpFinish = hasFollowUpFinishFrom(myNewSteps, cardIdx);
                     if ((myNewSteps > myM.stepsMoved && partnerNewSteps > other.stepsMoved) ||
-                        ((partnerNewSteps >= TRACK_LEN - 9 || myNewSteps >= TRACK_LEN - 9) && teamGain >= 15) ||
-                        (setsUpFinish && teamGain >= 10)) {
+                        ((partnerNewSteps >= TRACK_LEN - 9 || myNewSteps >= TRACK_LEN - 9) && teamGain >= 18) ||
+                        (setsUpFinish && teamGain >= 12)) {
                       score = teamGain + 65;
                       if (partnerNewSteps >= TRACK_LEN - 8 || myNewSteps >= TRACK_LEN - 8) score += 25;
                       if (setsUpFinish) score += 50;
                     }
+                  }
+                  if (card.rank === 'JOKER' && hand.some((c2, idx2) => idx2 !== cardIdx && c2.rank === 'J')) {
+                    score -= 18; // Prefer playing real Jack over burning Joker as Jack
                   }
                   if (score > bestScore) {
                     bestScore = score;
@@ -2773,6 +2872,9 @@
           const dumped = game.hands[aiId].splice(0);
           game.discard.push(...dumped);
           recordLastPlay(aiId, dumped[0], `Discard (${dumped.length})`);
+          if (Math.random() < 0.65) {
+            sendBotEmote(aiId, Math.random() < 0.5 ? '😡 Ugh!' : '😭 Ouch!');
+          }
           playSound('tap');
           showPlayedCardPopup(aiId, dumped[0], `Discard All (${dumped.length})`, () => {
           if (game.phase === 'ai_thinking' && game.currentPlayer === aiId) advanceTurn();
