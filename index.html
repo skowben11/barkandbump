@@ -2401,12 +2401,41 @@
           return 0;
         }
 
+        const trappedOppsBehindStart = game.marbles.filter(opp =>
+          isOpponent(opp.owner) && opp.state === 'track' &&
+          distBehind(opp.pos, startIdx) > 0 && distBehind(opp.pos, startIdx) <= 13
+        );
+        let roadblockValue = 0;
+        if (trappedOppsBehindStart.length > 0 && !partnerBlockingStart) {
+          let maxVal = 35;
+          for (const opp of trappedOppsBehindStart) {
+            let v = 35;
+            if (opp.stepsMoved >= TRACK_LEN * 0.55) v += 30; // Blocking a progressed marble
+            if (opp.stepsMoved >= TRACK_LEN - 20) v += 45;   // Blocking a marble nearing its Home
+            const oppHomeCount = game.marbles.filter(x => x.owner === opp.owner && x.state === 'home').length;
+            if (oppHomeCount >= 3) v += 60;                  // Holding an opponent's last marble hostage!
+            if (v > maxVal) maxVal = v;
+          }
+          if (myTrack.length >= 2) maxVal += 25; // We have other marbles we can move instead
+          roadblockValue = maxVal;
+        }
+
         function startExitBonus(m, otherStarters) {
           if (!isProtectedStart(m)) return 0;
           let bonus = 0;
-          if (partnerBlockingStart) bonus += 65; // Don't block teammate
+          if (partnerBlockingStart) {
+            bonus += 65; // Always get out of our teammate's way
+            return bonus;
+          }
+          if (roadblockValue > 0) {
+            // Keep the protected Start roadblock up when trapping an important opponent marble
+            if (otherStarters === 0 || myTrack.length >= 2 || roadblockValue >= 90) {
+              return -roadblockValue;
+            }
+            // Only gently consider moving off if we hold a spare starter AND the block isn't high-value
+            return Math.round((hand.length <= 2 ? 30 : 15) - roadblockValue * 0.6);
+          }
           if (otherStarters >= 1) bonus += (hand.length <= 2 ? 55 : 35); // Can replace on Start
-          else if (oppApproachingStart) bonus -= 40; // Hold roadblock against opponents
           return bonus;
         }
 
