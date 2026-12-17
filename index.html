@@ -556,10 +556,11 @@
 
   <!-- Winner Modal -->
   <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
-    <div class="cartoon-panel rounded-3xl p-6 max-w-sm w-full text-center">
-      <div class="text-4xl mb-2">🏆</div>
-      <h2 id="winTitle" class="text-xl font-black text-amber-400 mb-1">You Win!</h2>
-      <p id="winSub" class="text-xs text-amber-100/80 mb-4">All marbles are safely Home.</p>
+    <div class="cartoon-panel rounded-3xl p-6 max-w-sm w-full text-center relative overflow-hidden">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-[10px] font-black uppercase tracking-widest text-amber-300 mb-2" id="winBadge">🐾 Game Over!</div>
+      <div id="winTrophy" class="text-5xl mb-1 animate-bounce">🏆</div>
+      <h2 id="winTitle" class="text-2xl font-black text-amber-400 mb-1 leading-tight">You Win!</h2>
+      <p id="winSub" class="text-xs text-amber-100/85 mb-4">All marbles are safely Home.</p>
       <div id="winAwards" class="grid grid-cols-2 gap-2 mb-4 text-left"></div>
       <div class="space-y-2">
         <button id="btnPlayAgain" class="cartoon-btn w-full py-3 rounded-2xl font-extrabold text-sm bg-amber-400 hover:bg-amber-300 text-stone-950">
@@ -577,6 +578,8 @@
       let NUM_PLAYERS = 4;
       let TRACK_LEN = 64;
       const DEAL_CYCLE = [6, 5, 4, 3, 2];
+      const AI_DOG_NAMES = ['Scout', 'Daisy', 'Max', 'Bailey', 'Buddy', 'Luna', 'Rocky', 'Bella'];
+      const getAiDogName = (seatIdx) => `${AI_DOG_NAMES[seatIdx % AI_DOG_NAMES.length]} (AI)`;
 
       const COLOR_PALETTES = {
         green:  { label: 'Green',  color: '#22a34a', light: '#86efac', dark: '#14532d', bar: '#2d8a48' },
@@ -1627,12 +1630,17 @@
               if (didIWin) stats.wins++;
               saveStats();
             }
-            document.getElementById('winTitle').textContent = `Team ${PLAYERS[pA].label} & ${PLAYERS[pB].label} Wins!`;
+            const winBadge = document.getElementById('winBadge');
+            const winTrophy = document.getElementById('winTrophy');
+            if (winBadge) winBadge.textContent = didIWin ? '🎉 Victory — Top Dogs!' : '🐾 Good Game!';
+            if (winTrophy) winTrophy.textContent = didIWin ? '🏆' : '🐶';
+            document.getElementById('winTitle').textContent = `${PLAYERS[pA].name} & ${PLAYERS[pB].name} Win!`;
             document.getElementById('winSub').textContent = didIWin
-              ? 'All 8 team marbles made it safely Home!'
-              : `${PLAYERS[pA].name} & ${PLAYERS[pB].name} got all 8 marbles Home first.`;
+              ? `Woof woof! Your team brought all 8 marbles Home first!`
+              : `Team ${PLAYERS[pA].label} & ${PLAYERS[pB].label} got all 8 marbles Home first. Rematch?`;
             populateWinAwards();
             launchConfetti();
+            if (didIWin) setTimeout(() => launchConfetti(), 550);
             const againBtn = document.getElementById('btnPlayAgain');
             if (game.mode === 'online' && !online.isHost) {
               againBtn.textContent = 'Waiting for Host Rematch...';
@@ -3897,7 +3905,7 @@
           const isSwapSelected = online.swapPickSeat === i;
           const row = document.createElement('div');
           row.className = `flex items-center justify-between px-3 py-2 rounded-xl border ${isSwapSelected ? 'bg-amber-500/20 border-amber-400' : 'bg-[#1e130d] border-[#170e09]'}`;
-          const label = seat ? seat.name : 'AI Bot (Open Seat)';
+          const label = seat ? seat.name : `${getAiDogName(i)} • Open Seat`;
           const youTag = (seat && i === online.mySeat) ? ' (You)' : '';
 
           const left = document.createElement('div');
@@ -3975,6 +3983,7 @@
             marbles: game.marbles,
             ticker: game.ticker || [],
             lastPlay: game.lastPlay || null,
+            matchStats: game.matchStats || null,
           },
           ...(extraFields || {}),
         };
@@ -3995,7 +4004,7 @@
           const myIdx = online.seats.findIndex(st => st && st.clientId === online.clientId);
           if (myIdx !== -1) online.mySeat = myIdx;
           for (let i = 0; i < NUM_PLAYERS; i++) {
-            PLAYERS[i].name = (online.seats[i] && online.seats[i].name) ? online.seats[i].name : `Bot ${i + 1}`;
+            PLAYERS[i].name = (online.seats[i] && online.seats[i].name) ? online.seats[i].name : getAiDogName(i);
           }
         }
         if (!document.getElementById('onlineStepRoom').classList.contains('hidden')) {
@@ -4022,8 +4031,11 @@
           game.marbles = st.marbles || [];
           game.ticker = Array.isArray(st.ticker) ? st.ticker : [];
           game.lastPlay = st.lastPlay || null;
+          if (st.matchStats) game.matchStats = st.matchStats;
           renderTicker();
-          document.getElementById('winModal').classList.add('hidden');
+          if (game.phase !== 'game_over' && data.eventTag !== 'game_over') {
+            document.getElementById('winModal').classList.add('hidden');
+          }
 
           document.getElementById('onlineModal').classList.add('hidden');
           document.getElementById('mainMenuScreen').classList.add('hidden');
@@ -4054,7 +4066,12 @@
             }
           }
 
-          if (data.eventTag === 'card_trade' && prevPhase === 'pass_card' && online.lastAnimatedVersion !== data.version) {
+          if (data.eventTag === 'game_over' || game.phase === 'game_over') {
+            renderAll();
+            if (prevPhase !== 'game_over') {
+              checkWin();
+            }
+          } else if (data.eventTag === 'card_trade' && prevPhase === 'pass_card' && online.lastAnimatedVersion !== data.version) {
             online.lastAnimatedVersion = data.version;
             animateCardTrade(() => beginTurn());
           } else if (game.phase === 'pass_card') {
@@ -4346,7 +4363,7 @@
 
       document.getElementById('btnStartOnlineGame').addEventListener('click', () => {
         for (let i = 0; i < NUM_PLAYERS; i++) {
-          if (!online.seats[i]) online.seats[i] = { name: `Bot ${i + 1}`, isAi: true };
+          if (!online.seats[i]) online.seats[i] = { name: getAiDogName(i), isAi: true };
           PLAYERS[i].name = online.seats[i].name;
         }
         document.getElementById('onlineModal').classList.add('hidden');
