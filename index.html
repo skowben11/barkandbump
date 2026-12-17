@@ -609,6 +609,7 @@
         playerColor: 'green',
         feltTheme: 'crimson',
         animSpeed: 'normal',
+        onlineSpeedChosen: false,
         mode: 'teams_ai',
         playerCount: 4,
         quickStart: false,
@@ -838,6 +839,7 @@
         lastMovedUntil: 0,
         matchStats: { bumps: [0, 0, 0, 0], homes: [0, 0, 0, 0] },
         ticker: [],
+        lastPlay: null,
       };
 
       function buzz(pattern) {
@@ -846,9 +848,15 @@
         } catch (e) {}
       }
 
+      function effectiveAnimSpeed() {
+        if (game.mode === 'online' && !prefs.onlineSpeedChosen) return 'slow';
+        return prefs.animSpeed || 'normal';
+      }
+
       function animDur(baseMs) {
-        if (prefs.animSpeed === 'slow') return Math.round(baseMs * 1.75);
-        if (prefs.animSpeed === 'fast') return Math.round(baseMs * 0.55);
+        const spd = effectiveAnimSpeed();
+        if (spd === 'slow') return Math.round(baseMs * 1.75);
+        if (spd === 'fast') return Math.round(baseMs * 0.55);
         return baseMs;
       }
 
@@ -957,18 +965,40 @@
         startAnimLoop();
       }
 
+      let playedCardTimer = null;
+      function hidePlayedCardPopup() {
+        if (playedCardTimer) { clearTimeout(playedCardTimer); playedCardTimer = null; }
+        const pop = document.getElementById('playedCardPop');
+        if (pop) pop.classList.add('hidden');
+      }
+
+      function recordLastPlay(playerId, card, actionLabel) {
+        if (!card) return;
+        game.lastPlay = {
+          playerId,
+          card: { rank: card.rank, suit: card.suit, isRed: !!card.isRed },
+          actionLabel: actionLabel || '',
+          ts: Date.now(),
+        };
+        showPlayedCardPopup(playerId, game.lastPlay.card, game.lastPlay.actionLabel, null);
+      }
+
       function showPlayedCardPopup(playerId, card, actionLabel, cb) {
+        if (!card || !PLAYERS[playerId]) { if (cb) cb(); return; }
         const pop = document.getElementById('playedCardPop');
         document.getElementById('popPlayerName').textContent = PLAYERS[playerId].name;
         const rankEl = document.getElementById('popCardRank');
         rankEl.textContent = card.rank === 'JOKER' ? '★' : `${card.rank}${card.suit}`;
         rankEl.className = `text-xl font-black leading-tight ${card.rank === 'JOKER' ? 'text-amber-600' : (card.isRed ? 'text-rose-600' : 'text-stone-900')}`;
-        document.getElementById('popCardAction').textContent = actionLabel;
+        document.getElementById('popCardAction').textContent = actionLabel || '';
         pop.classList.remove('hidden');
-        setTimeout(() => {
-          pop.classList.add('hidden');
-          if (cb) cb();
-        }, animDur(520));
+        if (playedCardTimer) { clearTimeout(playedCardTimer); playedCardTimer = null; }
+        if (cb) {
+          playedCardTimer = setTimeout(() => {
+            playedCardTimer = null;
+            cb();
+          }, animDur(520));
+        }
       }
 
       function createDeck() {
@@ -1290,6 +1320,8 @@
         game.currentPlayer = 0;
         game.deck = createDeck();
         game.discard = [];
+        game.lastPlay = null;
+        hidePlayedCardPopup();
         game.hands = Array.from({ length: NUM_PLAYERS }, () => []);
         game.passSelections = Array(NUM_PLAYERS).fill(null);
         game.selectedCardIdx = null;
@@ -1344,9 +1376,20 @@
         game.pendingMove = null;
         game.validTargets = [];
 
+        game.lastPlay = null;
+        hidePlayedCardPopup();
         for (let c = 0; c < dealCount; c++) {
           for (let p = 0; p < NUM_PLAYERS; p++) {
-            game.hands[p].push(drawCard());
+            const dealt = drawCard();
+            if (dealt) game.hands[p].push(dealt);
+          }
+        }
+        // Defensive check: ensure every seat (human & bot) has exactly dealCount cards
+        for (let p = 0; p < NUM_PLAYERS; p++) {
+          while (game.hands[p].length < dealCount) {
+            const extra = drawCard();
+            if (!extra) break;
+            game.hands[p].push(extra);
           }
         }
 
@@ -1373,9 +1416,7 @@
             setStatus(`Tap 1 card to pass to ${PLAYERS[partner].name}`);
             renderAll();
             if (online.isHost) {
-              fbRequest('PUT', `/rooms/${online.roomCode}/passPicks`, initPicks)
-                .then(() => pushOnlineState('round_start'))
-                .catch(() => pushOnlineState('round_start'));
+              pushOnlineState('round_start', { passPicks: initPicks });
             }
           } else {
             game.currentPlayer = 0;
@@ -1465,8 +1506,7 @@
         setStatus('Partners are trading cards...');
         renderAll();
         if (game.mode === 'online') {
-          fbRequest('DELETE', `/rooms/${online.roomCode}/passPicks`).catch(() => {});
-          pushOnlineState('card_trade');
+          pushOnlineState('card_trade', { passPicks: null });
         }
         animateCardTrade(() => beginTurn());
       }
@@ -1727,6 +1767,7 @@
 
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
+        recordLastPlay(playerId, card, 'Out to Start');
         renderHand();
 
         if (occupant && occupant.owner !== owner) {
@@ -1766,6 +1807,7 @@
         const { pts } = buildStepWaypoints(marble, steps);
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
+        recordLastPlay(playerId, card, steps > 0 ? `+${steps}` : `${steps}`);
         renderHand();
 
         const wasHome = marble.state === 'home';
@@ -1848,6 +1890,7 @@
 
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
+        recordLastPlay(playerId, card, 'Swap!');
         renderHand();
 
         playSound('bump');
@@ -2095,6 +2138,7 @@
             document.getElementById('floatingActions').classList.add('hidden');
             const card = game.hands[game.currentPlayer].splice(game.selectedCardIdx, 1)[0];
             game.discard.push(card);
+            recordLastPlay(game.currentPlayer, card, 'Split 7!');
             setTimeout(() => advanceTurn(), animDur(150));
           } else {
             updateSplit7Targets();
@@ -2112,6 +2156,7 @@
               document.getElementById('floatingActions').classList.add('hidden');
               const card = game.hands[game.currentPlayer].splice(game.selectedCardIdx, 1)[0];
               game.discard.push(card);
+              recordLastPlay(game.currentPlayer, card, 'Split 7!');
               setTimeout(() => advanceTurn(), animDur(150));
             } else {
               renderAll();
@@ -2123,6 +2168,7 @@
       function executeAiSplit7(playerId, cardIdx, parts) {
         const card = game.hands[playerId].splice(cardIdx, 1)[0];
         game.discard.push(card);
+        recordLastPlay(playerId, card, 'Split 7!');
         renderHand();
         game.isAnimating = true;
 
@@ -2480,6 +2526,7 @@
         if (!bestAction) {
           const dumped = game.hands[aiId].splice(0);
           game.discard.push(...dumped);
+          recordLastPlay(aiId, dumped[0], `Discard (${dumped.length})`);
           playSound('tap');
           showPlayedCardPopup(aiId, dumped[0], `Discard All (${dumped.length})`, () => {
           if (game.phase === 'ai_thinking' && game.currentPlayer === aiId) advanceTurn();
@@ -3543,6 +3590,7 @@
         document.getElementById('btnDitchCard').classList.add('hidden');
         const dumped = hand.splice(0);
         game.discard.push(...dumped);
+        recordLastPlay(game.currentPlayer, dumped[0], `Discard (${dumped.length})`);
         game.selectedCardIdx = null;
         playSound('tap');
         advanceTurn();
@@ -3613,6 +3661,7 @@
       document.querySelectorAll('.speed-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           prefs.animSpeed = btn.dataset.speed;
+          prefs.onlineSpeedChosen = true;
           savePrefs();
           syncSetupModalUI();
         });
@@ -3791,7 +3840,7 @@
         return await res.json();
       }
 
-      async function pushOnlineState(eventTag) {
+      async function pushOnlineState(eventTag, extraFields) {
         if (game.mode !== 'online' || !online.roomCode || !online.dbUrl) return;
         online.version = Math.max(Date.now(), (online.version || 0) + 1);
         online.pushInFlight = true;
@@ -3812,7 +3861,9 @@
             passSelections: game.passSelections.map(v => v === null ? -1 : v),
             marbles: game.marbles,
             ticker: game.ticker || [],
+            lastPlay: game.lastPlay || null,
           },
+          ...(extraFields || {}),
         };
         try {
           await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
@@ -3857,6 +3908,7 @@
           game.passSelections = Array.from({ length: NUM_PLAYERS }, (_, i) => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
           game.marbles = st.marbles || [];
           game.ticker = Array.isArray(st.ticker) ? st.ticker : [];
+          game.lastPlay = st.lastPlay || null;
           renderTicker();
           document.getElementById('winModal').classList.add('hidden');
 
@@ -3869,8 +3921,24 @@
           document.getElementById('roundInfo').textContent = `Round ${game.roundIndex + 1} • Deal ${dealCount}`;
           document.getElementById('roundMobile').textContent = `R${game.roundIndex + 1} • ${dealCount} cards`;
 
+          if (game.lastPlay && game.lastPlay.card) {
+            showPlayedCardPopup(game.lastPlay.playerId, game.lastPlay.card, game.lastPlay.actionLabel, null);
+          } else {
+            hidePlayedCardPopup();
+          }
+
           if (prevMarbles.length === game.marbles.length && (data.eventTag === 'turn' || data.eventTag === 'game_over') && prevPlayer !== online.mySeat) {
             animateRemoteMarbleDiff(prevMarbles, game.marbles);
+            const lp = st.lastPlay;
+            if (lp && lp.card && lp.ts && lp.ts !== online.lastShownPlayTs) {
+              online.lastShownPlayTs = lp.ts;
+              showPlayedCardPopup(lp.playerId, lp.card, lp.actionLabel, null);
+            } else if (game.discard && game.discard.length > 0 && data.version !== online.lastShownPlayTs) {
+              online.lastShownPlayTs = data.version;
+              const topCard = game.discard[game.discard.length - 1];
+              const lastTick = (game.ticker && game.ticker.length > 0) ? game.ticker[game.ticker.length - 1] : '';
+              showPlayedCardPopup(prevPlayer, topCard, lastTick, null);
+            }
           }
 
           if (data.eventTag === 'card_trade' && prevPhase === 'pass_card' && online.lastAnimatedVersion !== data.version) {
@@ -3899,15 +3967,24 @@
           online.lastEmoteTs = data.emote.ts;
           triggerEmote(data.emote.seat, data.emote.text);
         }
-        if (game.mode === 'online' && game.phase === 'pass_card' && !online.pushInFlight && data.passPicks) {
-          for (let i = 0; i < NUM_PLAYERS; i++) {
-            const pick = data.passPicks[i];
-            if (pick && typeof pick === 'object' && pick.round === game.roundIndex && typeof pick.idx === 'number') {
-              game.passSelections[i] = pick.idx;
+        if (game.mode === 'online' && game.phase === 'pass_card' && !online.pushInFlight) {
+          if (data.passPicks) {
+            for (let i = 0; i < NUM_PLAYERS; i++) {
+              const pick = data.passPicks[i];
+              if (pick && typeof pick === 'object' && pick.round === game.roundIndex && typeof pick.idx === 'number') {
+                game.passSelections[i] = pick.idx;
+              }
             }
           }
-          if (online.isHost && game.passSelections.every(sel => sel !== null)) {
-            completeCardPassing();
+          if (online.isHost) {
+            for (let i = 0; i < NUM_PLAYERS; i++) {
+              if (isOnlineAi(i) && game.hands[i] && game.hands[i].length > 0 && game.passSelections[i] === null) {
+                game.passSelections[i] = chooseAiPassCard(i);
+              }
+            }
+            if (game.passSelections.every((sel, i) => sel !== null || !game.hands[i] || game.hands[i].length === 0)) {
+              completeCardPassing();
+            }
           }
         }
       }
