@@ -880,12 +880,22 @@
         layer.appendChild(banner);
 
         const dur = animDur(900);
-        const routes = [
-          { from: [50, 86], to: [50, 14] },
-          { from: [50, 14], to: [50, 86] },
-          { from: [14, 50], to: [86, 50] },
-          { from: [86, 50], to: [14, 50] },
-        ];
+        const layerRect = layer.getBoundingClientRect();
+        const getSeatPct = (pIdx) => {
+          const badge = document.getElementById(`playerBadge${pIdx}`);
+          if (badge && !badge.classList.contains('hidden') && layerRect.width > 0 && layerRect.height > 0) {
+            const br = badge.getBoundingClientRect();
+            const x = ((br.left + br.width / 2) - layerRect.left) / layerRect.width * 100;
+            const y = ((br.top + br.height / 2) - layerRect.top) / layerRect.height * 100;
+            return [Math.max(10, Math.min(90, x)), Math.max(10, Math.min(90, y))];
+          }
+          const angle = Math.PI / 2 + (pIdx * 2 * Math.PI) / NUM_PLAYERS;
+          return [50 + 36 * Math.cos(angle), 50 + 36 * Math.sin(angle)];
+        };
+        const routes = [];
+        for (let pIdx = 0; pIdx < NUM_PLAYERS; pIdx++) {
+          routes.push({ from: getSeatPct(pIdx), to: getSeatPct(getPartnerId(pIdx)) });
+        }
 
         const cards = routes.map(r => {
           const el = document.createElement('div');
@@ -1975,8 +1985,10 @@
         const tmpPos = m1.pos;
         m1.pos = m2.pos;
         m2.pos = tmpPos;
-        m1.stepsMoved = (m1.pos - PLAYERS[m1.owner].startIdx + TRACK_LEN) % TRACK_LEN;
-        m2.stepsMoved = (m2.pos - PLAYERS[m2.owner].startIdx + TRACK_LEN) % TRACK_LEN;
+        const raw1 = (m1.pos - PLAYERS[m1.owner].startIdx + TRACK_LEN) % TRACK_LEN;
+        const raw2 = (m2.pos - PLAYERS[m2.owner].startIdx + TRACK_LEN) % TRACK_LEN;
+        m1.stepsMoved = raw1 === 0 ? TRACK_LEN : raw1;
+        m2.stepsMoved = raw2 === 0 ? TRACK_LEN : raw2;
         m1.freshStart = false;
         m2.freshStart = false;
         markLastMoved(m1.id);
