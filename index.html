@@ -590,10 +590,10 @@
       const COLOR_PALETTES = {
         green:  { label: 'Green',  color: '#22a34a', light: '#86efac', dark: '#14532d', bar: '#2d8a48' },
         yellow: { label: 'Yellow', color: '#eab308', light: '#fef08a', dark: '#854d0e', bar: '#eab308' },
-        purple: { label: 'Purple', color: '#6366f1', light: '#c7d2fe', dark: '#312e81', bar: '#6e6ea8' },
+        black:  { label: 'Black',  color: '#27272a', light: '#71717a', dark: '#09090b', bar: '#3f3f46' },
         red:    { label: 'Red',    color: '#dc2626', light: '#fca5a5', dark: '#7f1d1d', bar: '#c9382b' },
         blue:   { label: 'Blue',   color: '#2563eb', light: '#93c5fd', dark: '#1e3a8a', bar: '#2563eb' },
-        orange: { label: 'Orange', color: '#ea580c', light: '#fed7aa', dark: '#7c2d12', bar: '#ea580c' },
+        white:  { label: 'White',  color: '#f1f5f9', light: '#ffffff', dark: '#94a3b8', bar: '#e2e8f0' },
         teal:   { label: 'Teal',   color: '#0d9488', light: '#99f6e4', dark: '#134e4a', bar: '#0d9488' },
         pink:   { label: 'Pink',   color: '#db2777', light: '#fbcfe8', dark: '#831843', bar: '#db2777' },
       };
@@ -671,7 +671,7 @@
       let PLAYERS = [
         { id: 0, name: 'You',             ...COLOR_PALETTES.green,  startIdx: 0,  team: 0 },
         { id: 1, name: initialAiNames[0], ...COLOR_PALETTES.yellow, startIdx: 16, team: 1 },
-        { id: 2, name: initialAiNames[1], ...COLOR_PALETTES.purple, startIdx: 32, team: 0 },
+        { id: 2, name: initialAiNames[1], ...COLOR_PALETTES.black,  startIdx: 32, team: 0 },
         { id: 3, name: initialAiNames[2], ...COLOR_PALETTES.red,    startIdx: 48, team: 1 },
       ];
 
@@ -679,8 +679,10 @@
         const n = (count === 6 || count === 8) ? count : 4;
         NUM_PLAYERS = n;
         TRACK_LEN = n * 16;
-        const order = ['green', 'yellow', 'purple', 'red', 'blue', 'orange', 'teal', 'pink'];
-        const chosen = COLOR_PALETTES[prefs.playerColor] ? prefs.playerColor : 'green';
+        const order = ['green', 'yellow', 'black', 'red', 'blue', 'white', 'teal', 'pink'];
+        const legacyColorMap = { purple: 'black', orange: 'white' };
+        const mappedColor = legacyColorMap[prefs.playerColor] || prefs.playerColor;
+        const chosen = COLOR_PALETTES[mappedColor] ? mappedColor : 'green';
         const others = order.filter(k => k !== chosen);
         const seats = [chosen, ...others.slice(0, n - 1)];
         const fallbackNames = ['You', ...pickRandomAiNames(n - 1)];
