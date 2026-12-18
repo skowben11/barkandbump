@@ -150,7 +150,7 @@
       <div id="menuSummary" class="mt-4 pt-3 border-t-2 border-[#170e09] text-[11px] font-semibold text-amber-200/70">
         2v2 Teams • Standard Start • Normal Speed
       </div>
-      <div id="appVersionBadge" class="mt-1.5 text-[10px] font-bold tracking-wide text-amber-200/45">v2026.12.18</div>
+      <div id="appVersionBadge" class="mt-1.5 text-[10px] font-bold tracking-wide text-amber-200/45">v2026.12.18b</div>
     </div>
   </div>
 
@@ -477,7 +477,7 @@
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-2">
           <h2 class="text-lg font-black text-amber-50">Family Online Play</h2>
-          <span id="onlineVersionBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-800 text-amber-200/70 border border-amber-400/25">v2026.12.18</span>
+          <span id="onlineVersionBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-800 text-amber-200/70 border border-amber-400/25">v2026.12.18b</span>
         </div>
         <button id="btnCloseOnline" class="text-amber-200/70 hover:text-white text-lg px-2 py-0.5 font-bold">✕</button>
       </div>
@@ -585,7 +585,7 @@
 
   <script>
     (() => {
-      const APP_VERSION = 'v2026.12.18';
+      const APP_VERSION = 'v2026.12.18b';
       const elAppVer = document.getElementById('appVersionBadge');
       const elOnlineVer = document.getElementById('onlineVersionBadge');
       if (elAppVer) elAppVer.textContent = APP_VERSION;
@@ -1227,7 +1227,7 @@
 
         const marbleAt = (pos) => marblesList.find(m => m.state === 'track' && m.pos === pos) || null;
         const homeAt = (own, idx) => marblesList.find(m => m.owner === own && m.state === 'home' && m.pos === idx) || null;
-        const isProt = (m) => m.state === 'track' && m.pos === PLAYERS[m.owner].startIdx && m.stepsMoved === 0;
+        const isProt = (m) => m.state === 'track' && m.pos === PLAYERS[m.owner].startIdx && m.stepsMoved === 0 && m.freshStart !== false;
 
         for (const m of active) {
           const candDests = [];
@@ -2149,7 +2149,9 @@
 
         if (opt.type === 'split7') {
           const movable = game.marbles.filter(m => m.owner === owner && (m.state === 'track' || (m.state === 'home' && m.pos < 3)));
-          if (movable.length === 1 && computeMoveWithHomeAdjust(movable[0], 7)) {
+          const myHomeCount = game.marbles.filter(m => m.owner === owner && m.state === 'home').length;
+          const canCarryToPartner = isTeamsMode() && myHomeCount === 3;
+          if (!canCarryToPartner && movable.length === 1 && computeMoveWithHomeAdjust(movable[0], 7)) {
             executeStandardMove(p, cardIdx, movable[0].id, 7, true);
             return;
           }
@@ -2328,9 +2330,11 @@
             const owner = getControlledOwner(game.currentPlayer);
             const stillMovable = game.marbles.filter(m => m.owner === owner && (m.state === 'track' || (m.state === 'home' && m.pos < 3)));
             const singleM = stillMovable.length === 1 ? stillMovable[0] : null;
+            const myHomeCountNow = game.marbles.filter(m => m.owner === owner && m.state === 'home').length;
+            const canCarryNow = isTeamsMode() && myHomeCountNow === 3;
             const singleCanChooseHome = singleM && singleM.state === 'track' && !marbleAtHome(owner, 0) &&
               singleM.stepsMoved <= TRACK_LEN && singleM.stepsMoved + game.pendingMove.remaining > TRACK_LEN;
-            if (singleM && !singleCanChooseHome && game.validTargets.length === 1 && computeMoveWithHomeAdjust(singleM, game.pendingMove.remaining)) {
+            if (!canCarryNow && singleM && !singleCanChooseHome && game.validTargets.length === 1 && computeMoveWithHomeAdjust(singleM, game.pendingMove.remaining)) {
               const rem = game.pendingMove.remaining;
               document.getElementById('splitCounter').classList.add('hidden');
               document.getElementById('floatingActions').classList.add('hidden');
@@ -2345,6 +2349,9 @@
               recordLastPlay(game.currentPlayer, card, 'Split 7!');
               setTimeout(() => advanceTurn(), animDur(150));
             } else {
+              if (owner !== game.currentPlayer) {
+                setStatus(`All Home! Spend ${game.pendingMove.remaining} on ${PLAYERS[owner].name}`);
+              }
               renderAll();
             }
           }
