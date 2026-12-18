@@ -2826,6 +2826,108 @@
                   }
                 }
               }
+
+              // General multi-marble Split 7 search (3–5+ marble splits, including Home cleanup & partner carryover)
+              if (game.marbles.filter(x => x.owner === owner && (x.state === 'track' || x.state === 'home')).length >= 2) {
+                let nodes = 0;
+                const MAX_NODES = 650;
+                const MAX_PARTS = 5;
+                const runMultiSplit = (rem, parts, accScore, accSweeps, usedIds) => {
+                  if (++nodes > MAX_NODES) return;
+                  let effOwner = owner;
+                  if (isTeamsMode() && partnerId >= 0) {
+                    const oHome = game.marbles.filter(x => x.owner === owner && x.state === 'home').length;
+                    if (oHome === 4) {
+                      const pHome = game.marbles.filter(x => x.owner === partnerId && x.state === 'home').length;
+                      if (pHome === 4) {
+                        const winScore = accScore + 500 + jokerSplitPen;
+                        if (winScore > bestScore) {
+                          bestScore = winScore;
+                          bestAction = { cardIdx, opt: { type: 'split7_ai', parts: parts.map(pt => ({ ...pt })) }, card };
+                        }
+                        return;
+                      }
+                      effOwner = partnerId;
+                    }
+                  }
+                  if (rem === 0) {
+                    if (parts.length >= 3) {
+                      const finalScore = accScore + (accSweeps >= 2 ? 55 * (accSweeps - 1) : 0) + jokerSplitPen;
+                      if (finalScore > bestScore) {
+                        bestScore = finalScore;
+                        bestAction = { cardIdx, opt: { type: 'split7_ai', parts: parts.map(pt => ({ ...pt })) }, card };
+                      }
+                    }
+                    return;
+                  }
+                  if (parts.length >= MAX_PARTS) return;
+                  const cands = game.marbles.filter(x => x.owner === effOwner && (x.state === 'track' || (x.state === 'home' && x.pos < 3)) && !usedIds.has(x.id));
+                  if (cands.length === 0) return;
+
+                  for (const m of cands) {
+                    // Build high-value step counts for this marble
+                    const stepChoices = new Set([1, rem]);
+                    if (m.state === 'home') {
+                      for (let k = 1; k <= Math.min(rem, 3 - m.pos); k++) stepChoices.add(k);
+                    } else if (m.state === 'track') {
+                      const distToHome = TRACK_LEN - m.stepsMoved;
+                      if (distToHome >= 0 && distToHome < rem) {
+                        for (let h = 1; h <= Math.min(4, rem - distToHome); h++) stepChoices.add(distToHome + h);
+                      }
+                      if (rem >= 2) stepChoices.add(2);
+                      if (rem >= 3) stepChoices.add(3);
+                    }
+                    for (const k of stepChoices) {
+                      if (k < 1 || k > rem) continue;
+                      const dest = computeMoveWithHomeAdjust(m, k);
+                      if (!dest) continue;
+                      const orig = { state: m.state, pos: m.pos, stepsMoved: m.stepsMoved, freshStart: m.freshStart };
+                      let segScore = 0;
+                      let segSweeps = 0;
+                      let blockedSelf = false;
+                      const sim = { ...m };
+                      const bumpedList = [];
+                      for (let s = 1; s <= k; s++) {
+                        const nxt = computeMoveWithHomeAdjust(sim, 1);
+                        if (!nxt) { blockedSelf = true; break; }
+                        if (nxt.state === 'track') {
+                          const occ = marbleAtTrack(nxt.pos);
+                          if (occ && occ.id !== m.id) {
+                            if (occ.owner === owner) { segScore -= 300; blockedSelf = true; break; }
+                            else if (isPartner(occ.owner)) { segScore -= 350; blockedSelf = true; break; }
+                            else { segScore += bumpBonus + revengeBonusFor(occ.owner); segSweeps++; bumpedList.push(occ); }
+                          }
+                        }
+                        sim.state = nxt.state; sim.pos = nxt.pos; sim.stepsMoved = nxt.stepsMoved;
+                      }
+                      if (blockedSelf) continue;
+
+                      if (m.state === 'track' && dest.state === 'home') segScore += 185;
+                      else if (m.state === 'home' && dest.state === 'home') segScore += (m.pos === 0 ? 65 : 45) + dest.pos * 6;
+                      else if (m.state === 'track' && dest.state === 'track' && (m.stepsMoved + k > TRACK_LEN)) segScore -= 180;
+                      segScore += dangerEscapeBonus(m, dest) + startExitBonus(m, otherStarters);
+                      if (dest.state === 'track') {
+                        segScore += partnerCrowdingPenalty(dest.pos) + homeApproachBonus(m, dest);
+                      }
+
+                      // Temporarily apply move and any swept bumps
+                      m.state = dest.state; m.pos = dest.pos; m.stepsMoved = dest.stepsMoved; m.freshStart = false;
+                      const savedBumped = bumpedList.map(b => ({ b, state: b.state, pos: b.pos, stepsMoved: b.stepsMoved }));
+                      bumpedList.forEach(b => { b.state = 'kennel'; b.pos = b.kennelSlot; b.stepsMoved = 0; });
+                      usedIds.add(m.id);
+                      parts.push({ marbleId: m.id, steps: k });
+
+                      runMultiSplit(rem - k, parts, accScore + segScore, accSweeps + segSweeps, usedIds);
+
+                      parts.pop();
+                      usedIds.delete(m.id);
+                      savedBumped.forEach(({ b, state, pos, stepsMoved }) => { b.state = state; b.pos = pos; b.stepsMoved = stepsMoved; });
+                      m.state = orig.state; m.pos = orig.pos; m.stepsMoved = orig.stepsMoved; m.freshStart = orig.freshStart;
+                    }
+                  }
+                };
+                runMultiSplit(7, [], 15, 0, new Set());
+              }
             } else if (opt.type === 'jack') {
               const others = game.marbles.filter(m =>
                 m.state === 'track' && m.owner !== owner && !isProtectedStart(m)
