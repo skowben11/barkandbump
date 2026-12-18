@@ -4371,12 +4371,15 @@
         try {
           await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
         } catch (e) {
-          // Only retry if no newer push is already queued behind us
+          // Only retry if no newer push is queued AND Firebase doesn't already have a newer version
           if (!online.pendingPush) {
             try {
               await new Promise(r => setTimeout(r, 550));
               if (!online.pendingPush) {
-                await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
+                const liveVer = await fbRequest('GET', `/rooms/${online.roomCode}/version`);
+                if (!liveVer || payload.version > liveVer) {
+                  await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
+                }
               }
             } catch (e2) {}
           }
