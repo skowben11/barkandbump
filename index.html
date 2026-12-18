@@ -4337,6 +4337,7 @@
         if (game.mode !== 'online' || !online.roomCode || !online.dbUrl) return;
         online.version = Math.max(Date.now(), (online.version || 0) + 1);
         online.pushInFlight = true;
+        online.pushStartedAt = Date.now();
         const payload = {
           started: true,
           playerCount: NUM_PLAYERS,
@@ -4361,9 +4362,15 @@
         };
         try {
           await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
-        } catch (e) {}
-        finally {
+        } catch (e) {
+          // One quick retry for spotty mobile connections
+          try {
+            await new Promise(r => setTimeout(r, 550));
+            await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
+          } catch (e2) {}
+        } finally {
           online.pushInFlight = false;
+          online.pushStartedAt = 0;
         }
       }
 
@@ -4382,7 +4389,17 @@
         if (!document.getElementById('onlineStepRoom').classList.contains('hidden')) {
           renderOnlineSeats();
         }
-        if (data.started && data.state && !online.pushInFlight && data.version > online.version) {
+        const toArr = (v) => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+        const stPeek = data.state;
+        const remoteHandsPeek = stPeek && stPeek.hands ? stPeek.hands : {};
+        const myRemoteHandLen = toArr(remoteHandsPeek[online.mySeat]).length;
+        const myLocalHandLen = (game.hands && game.hands[online.mySeat]) ? game.hands[online.mySeat].length : 0;
+        const mustSyncRound = stPeek && (
+          stPeek.roundIndex > game.roundIndex ||
+          (stPeek.phase === 'pass_card' && game.phase !== 'pass_card' && data.eventTag === 'round_start') ||
+          (stPeek.phase === 'pass_card' && myLocalHandLen === 0 && myRemoteHandLen > 0)
+        );
+        if (data.started && stPeek && !online.pushInFlight && (data.version > online.version || mustSyncRound)) {
           if (game.aiTimer) { clearTimeout(game.aiTimer); game.aiTimer = null; }
           const prevPhase = game.phase;
           const prevPlayer = game.currentPlayer;
@@ -4394,13 +4411,13 @@
           game.dealer = st.dealer;
           game.currentPlayer = st.currentPlayer;
           game.phase = st.phase;
-          game.deck = st.deck || [];
-          game.discard = st.discard || [];
+          game.deck = toArr(st.deck);
+          game.discard = toArr(st.discard);
           const rawHands = st.hands || {};
-          game.hands = Array.from({ length: NUM_PLAYERS }, (_, i) => Array.isArray(rawHands[i]) ? rawHands[i] : []);
+          game.hands = Array.from({ length: NUM_PLAYERS }, (_, i) => toArr(rawHands[i]));
           const rawPass = st.passSelections || {};
           game.passSelections = Array.from({ length: NUM_PLAYERS }, (_, i) => (rawPass[i] !== undefined && rawPass[i] !== null && rawPass[i] !== -1) ? rawPass[i] : null);
-          game.marbles = st.marbles || [];
+          game.marbles = toArr(st.marbles);
           game.ticker = Array.isArray(st.ticker) ? st.ticker : [];
           game.lastPlay = st.lastPlay || null;
           if (st.matchStats) game.matchStats = st.matchStats;
@@ -4569,6 +4586,8 @@
         if (online.pollTimer) clearInterval(online.pollTimer);
         online.pollTimer = setInterval(async () => {
           if (!online.active || !online.roomCode || !online.dbUrl) return;
+          const pushStuck = online.pushInFlight && online.pushStartedAt && (Date.now() - online.pushStartedAt > 6000);
+          if (pushStuck) { online.pushInFlight = false; online.pushStartedAt = 0; }
           if (online.pushInFlight) return;
           try {
             const data = await fbRequest('GET', `/rooms/${online.roomCode}`);
@@ -4685,13 +4704,22 @@
           const roomCount = (data.playerCount === 6 || data.playerCount === 8) ? data.playerCount : 4;
           setPlayerCount(roomCount);
           const seats = normalizeSeats(data.seats, roomCount);
-          let seatIdx = seats.findIndex(s => !s);
+          const nameLower = name.toLowerCase();
+          // 1. Reclaim an existing human seat with the same name (for refreshes / reconnects)
+          let seatIdx = seats.findIndex(s => s && !s.isAi && (s.name || '').trim().toLowerCase() === nameLower);
+          const reclaiming = seatIdx !== -1;
+          // 2. Otherwise take an open empty seat
+          if (seatIdx === -1) seatIdx = seats.findIndex(s => !s);
+          // 3. Otherwise allow taking over an AI seat if a game already started
+          if (seatIdx === -1 && data.started) seatIdx = seats.findIndex(s => s && s.isAi);
           if (seatIdx === -1) { showOnlineError(`This room already has ${roomCount} players.`); return; }
-          seats[seatIdx] = { name, isAi: false, clientId: online.clientId, avatar: prefs.myAvatar || '🐶' };
+          const existingAvatar = seats[seatIdx] && seats[seatIdx].avatar;
+          seats[seatIdx] = { name: reclaiming ? seats[seatIdx].name : name, isAi: false, clientId: online.clientId, avatar: prefs.myAvatar || existingAvatar || '🐶' };
           await fbRequest('PATCH', `/rooms/${code}/seats`, { [seatIdx]: seats[seatIdx] });
           online.active = true;
           online.mySeat = seatIdx;
-          online.isHost = false;
+          online.isHost = (seatIdx === 0 && reclaiming);
+          online.version = 0; // Force fresh full sync on rejoin
           online.seats = seats;
           document.getElementById('displayRoomCode').textContent = code;
           document.getElementById('btnStartOnlineGame').classList.add('hidden');
@@ -4699,6 +4727,9 @@
           document.getElementById('onlineStepRoom').classList.remove('hidden');
           renderOnlineSeats();
           startOnlinePolling();
+          if (data.started && data.state) {
+            applyOnlineRoomData({ ...data, seats });
+          }
         } catch (e) {
           showOnlineError(e.message || 'Could not join room.');
         }
