@@ -1648,7 +1648,10 @@
           return;
         }
         game.currentPlayer = (game.currentPlayer + 1) % NUM_PLAYERS;
-        if (game.mode === 'online') pushOnlineState('turn');
+        const roundEnding = game.hands.every(h => !h || h.length === 0);
+        if (game.mode === 'online' && (!roundEnding || !online.isHost)) {
+          pushOnlineState('turn');
+        }
         beginTurn();
       }
 
@@ -4335,6 +4338,11 @@
 
       async function pushOnlineState(eventTag, extraFields) {
         if (game.mode !== 'online' || !online.roomCode || !online.dbUrl) return;
+        if (online.pushInFlight) {
+          // Queue only the latest state snapshot so an older PATCH can never overwrite a newer round_start
+          online.pendingPush = { eventTag, extraFields: { ...(online.pendingPush?.extraFields || {}), ...(extraFields || {}) } };
+          return;
+        }
         online.version = Math.max(Date.now(), (online.version || 0) + 1);
         online.pushInFlight = true;
         online.pushStartedAt = Date.now();
@@ -4363,14 +4371,23 @@
         try {
           await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
         } catch (e) {
-          // One quick retry for spotty mobile connections
-          try {
-            await new Promise(r => setTimeout(r, 550));
-            await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
-          } catch (e2) {}
+          // Only retry if no newer push is already queued behind us
+          if (!online.pendingPush) {
+            try {
+              await new Promise(r => setTimeout(r, 550));
+              if (!online.pendingPush) {
+                await fbRequest('PATCH', `/rooms/${online.roomCode}`, payload);
+              }
+            } catch (e2) {}
+          }
         } finally {
           online.pushInFlight = false;
           online.pushStartedAt = 0;
+          if (online.pendingPush) {
+            const next = online.pendingPush;
+            online.pendingPush = null;
+            pushOnlineState(next.eventTag, next.extraFields);
+          }
         }
       }
 
